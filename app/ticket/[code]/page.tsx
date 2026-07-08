@@ -1,12 +1,32 @@
+import type { Metadata } from "next";
 import { getGuestByCode } from "@/lib/db";
-import { eventName } from "@/lib/ticket";
+import { appUrl, eventName } from "@/lib/ticket";
 import ShareButtons from "./share-buttons";
 
-export default async function TicketPage({
-  params,
-}: {
-  params: Promise<{ code: string }>;
-}) {
+type Props = { params: Promise<{ code: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const code = (await params).code.toUpperCase();
+  const guest = await getGuestByCode(code);
+  const event = eventName();
+  if (!guest) return { title: `${event} ticket` };
+
+  const title = `${event}: ticket for ${guest.name}`;
+  const description = "Show this QR code at the entrance. It admits one person.";
+  const image = `${appUrl()}/api/ticket/${code}/image`;
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      images: [{ url: image, width: 720, height: 1000 }],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
+
+export default async function TicketPage({ params }: Props) {
   const code = (await params).code.toUpperCase();
   const guest = await getGuestByCode(code);
 
