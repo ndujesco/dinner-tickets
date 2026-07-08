@@ -6,7 +6,7 @@ type Params = { params: Promise<{ code: string }> };
 
 export async function GET(_req: NextRequest, { params }: Params) {
   const code = (await params).code.toUpperCase();
-  const guest = getGuestByCode(code);
+  const guest = await getGuestByCode(code);
   if (!guest) {
     return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
   }

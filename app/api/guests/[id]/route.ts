@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { deleteGuest, getGuest, updateGuest } from "@/lib/db";
+import { deleteGuest, getGuest, getGuestByEmail, updateGuest } from "@/lib/db";
 import { EMAIL_RE } from "@/lib/mail";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const id = Number((await params).id);
-  if (!getGuest(id)) {
+  const { id } = await params;
+  const existing = await getGuest(id);
+  if (!existing) {
     return NextResponse.json({ error: "Guest not found" }, { status: 404 });
   }
   const body = await req.json().catch(() => ({}));
@@ -27,14 +28,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         { status: 400 }
       );
     }
+    const other = await getGuestByEmail(email);
+    if (other && other.id !== id) {
+      return NextResponse.json(
+        { error: `${other.name} is already on the list with this email` },
+        { status: 409 }
+      );
+    }
     fields.email = email;
   }
-  return NextResponse.json({ guest: updateGuest(id, fields) });
+  return NextResponse.json({ guest: await updateGuest(id, fields) });
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
-  const id = Number((await params).id);
-  if (!deleteGuest(id)) {
+  const { id } = await params;
+  if (!(await deleteGuest(id))) {
     return NextResponse.json({ error: "Guest not found" }, { status: 404 });
   }
   return NextResponse.json({ ok: true });

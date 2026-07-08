@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addGuest, listGuests } from "@/lib/db";
+import { addGuest, getGuestByEmail, listGuests } from "@/lib/db";
 import { EMAIL_RE } from "@/lib/mail";
 
 export async function GET() {
-  return NextResponse.json({ guests: listGuests() });
+  return NextResponse.json({ guests: await listGuests() });
 }
 
 export async function POST(req: NextRequest) {
@@ -20,12 +20,12 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  const duplicate = listGuests().find((g) => g.email === email);
+  const duplicate = await getGuestByEmail(email);
   if (duplicate) {
     return NextResponse.json(
       { error: `${duplicate.name} is already on the list with this email` },
       { status: 409 }
     );
   }
-  return NextResponse.json({ guest: addGuest(name, email) }, { status: 201 });
+  return NextResponse.json({ guest: await addGuest(name, email) }, { status: 201 });
 }

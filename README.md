@@ -34,7 +34,8 @@ Sign in with the password from `.env.local` (`ADMIN_PASSWORD` — change it!).
 | `ADMIN_PASSWORD` | Shared password for the team dashboard |
 | `EVENT_NAME` / `NEXT_PUBLIC_EVENT_NAME` | Event name shown on tickets, emails and pages (keep both the same) |
 | `APP_URL` | Public URL of the deployed app — used inside QR codes and email links. **Must be set to the real domain before sending tickets.** |
-| `SMTP_HOST/PORT/USER/PASS` | Mail server credentials |
+| `MONGODB_URI` | MongoDB Atlas connection string — the database name in the URI path (`churchDinnerDB`) is where guests are stored |
+| `SMTP_HOST/PORT/USER/PASS` | Mail server credentials (Gmail: port 587) |
 | `MAIL_FROM` | The "from" line on ticket emails |
 
 ### Sending email with Gmail
@@ -42,19 +43,22 @@ Sign in with the password from `.env.local` (`ADMIN_PASSWORD` — change it!).
 1. Turn on 2-step verification on the Gmail account.
 2. Create an App Password: <https://myaccount.google.com/apppasswords>
 3. Put the Gmail address in `SMTP_USER` and the 16-character app password in
-   `SMTP_PASS`. Leave `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`.
+   `SMTP_PASS`. Leave `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`.
+
+(Already configured in `.env.local` with the ugopeter26@gmail.com account.)
 
 ## Deploying
 
-The app stores its guest list in a SQLite file at `data/dinner.db`, so it needs
-a host with a **persistent disk** — e.g. Railway, Fly.io, Render (paid disk),
-or any small VPS. Serverless hosts like Vercel will lose the database between
-deploys. The scanner needs the site on **HTTPS** for camera access (any of the
-hosts above provide this automatically).
+The guest list lives in MongoDB Atlas, so the app is stateless and deploys
+anywhere — **Vercel** is the easiest (import the repo, paste the `.env.local`
+variables into Project Settings → Environment Variables, deploy). Remember to
+set `APP_URL` to the deployed domain. The scanner needs the site on **HTTPS**
+for camera access, which Vercel provides automatically.
+
+Also make sure Atlas Network Access allows connections from anywhere
+(`0.0.0.0/0`) since Vercel's IPs vary.
 
 ```bash
 npm run build
 npm start
 ```
-
-Back up `data/dinner.db` before the event day, just in case.

@@ -19,6 +19,6 @@ export async function POST(req: NextRequest) {
   if (!raw) {
     return NextResponse.json({ error: "No code provided" }, { status: 400 });
   }
-  const result = checkIn(extractCode(raw).toUpperCase());
+  const result = await checkIn(extractCode(raw).toUpperCase());
   return NextResponse.json(result);
 }

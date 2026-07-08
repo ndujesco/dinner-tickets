@@ -8,7 +8,7 @@ export default async function TicketPage({
   params: Promise<{ code: string }>;
 }) {
   const code = (await params).code.toUpperCase();
-  const guest = getGuestByCode(code);
+  const guest = await getGuestByCode(code);
 
   return (
     <main className="flex min-h-dvh flex-1 flex-col items-center justify-center bg-night px-4 py-10 text-ivory">

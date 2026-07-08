@@ -1,22 +1,26 @@
+import { promises as dns } from "dns";
 import nodemailer from "nodemailer";
 import type { Guest } from "./db";
 import { eventName, ticketImage, ticketUrl } from "./ticket";
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-function transporter() {
+async function transporter() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
     throw new Error(
       "Email is not configured yet — set SMTP_HOST, SMTP_USER and SMTP_PASS in .env.local"
     );
   }
-  const port = Number(SMTP_PORT || 465);
+  const port = Number(SMTP_PORT || 587);
+  // Connect via IPv4 — some networks resolve Gmail to unreachable IPv6 addresses
+  const { address } = await dns.lookup(SMTP_HOST, { family: 4 });
   return nodemailer.createTransport({
-    host: SMTP_HOST,
+    host: address,
     port,
     secure: port === 465,
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    tls: { servername: SMTP_HOST },
   });
 }
 
@@ -65,7 +69,8 @@ export async function sendTicketEmail(guest: Guest): Promise<void> {
     throw new Error(`"${guest.email}" doesn't look like a valid email address`);
   }
   const png = await ticketImage(guest);
-  await transporter().sendMail({
+  const transport = await transporter();
+  await transport.sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
     to: guest.email,
     subject: `Your ticket — ${eventName()}`,

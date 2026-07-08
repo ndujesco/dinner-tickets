@@ -9,8 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "better-sqlite3": "^12.11.1",
     "html5-qrcode": "^2.3.8",
+    "mongodb": "^7.5.0",
     "next": "16.2.10",
     "nodemailer": "^9.0.3",
     "qrcode": "^1.5.4",
@@ -20,7 +20,6 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.1",
     "@types/qrcode": "^1.5.6",

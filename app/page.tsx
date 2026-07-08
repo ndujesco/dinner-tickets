@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Guest = {
-  id: number;
+  id: string;
   name: string;
   email: string;
   code: string;
-  emailSent: number;
+  emailSent: boolean;
   emailError: string | null;
-  checkedIn: number;
+  checkedIn: boolean;
   checkedInAt: string | null;
   createdAt: string;
 };
@@ -24,6 +24,12 @@ const AVATAR_TONES = [
   "bg-leaf/10 text-leaf",
   "bg-ink/10 text-ink",
 ];
+
+function avatarTone(id: string) {
+  let h = 0;
+  for (const c of id) h = (h + c.charCodeAt(0)) % AVATAR_TONES.length;
+  return AVATAR_TONES[h];
+}
 
 function initials(name: string) {
   return name
@@ -54,7 +60,7 @@ export default function Dashboard() {
   const [adding, setAdding] = useState(false);
 
   const [selected, setSelected] = useState<Guest | null>(null);
-  const [sendingId, setSendingId] = useState<number | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   const [editing, setEditing] = useState<Guest | null>(null);
   const [editName, setEditName] = useState("");
@@ -293,7 +299,7 @@ export default function Dashboard() {
                       aria-label={`Options for ${g.name}`}
                     >
                       <span
-                        className={`flex size-11 shrink-0 items-center justify-center rounded-full font-display text-lg ${AVATAR_TONES[g.id % AVATAR_TONES.length]}`}
+                        className={`flex size-11 shrink-0 items-center justify-center rounded-full font-display text-lg ${avatarTone(g.id)}`}
                         aria-hidden
                       >
                         {initials(g.name)}
@@ -355,7 +361,7 @@ export default function Dashboard() {
             <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line sm:hidden" />
             <div className="flex items-center gap-3 px-5 pt-4 pb-3">
               <span
-                className={`flex size-12 shrink-0 items-center justify-center rounded-full font-display text-xl ${AVATAR_TONES[selected.id % AVATAR_TONES.length]}`}
+                className={`flex size-12 shrink-0 items-center justify-center rounded-full font-display text-xl ${avatarTone(selected.id)}`}
                 aria-hidden
               >
                 {initials(selected.name)}

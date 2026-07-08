@@ -1,49 +1,57 @@
-import Database from "better-sqlite3";
+import { Collection, MongoClient, ObjectId, WithId } from "mongodb";
 import crypto from "crypto";
-import fs from "fs";
-import path from "path";
 
 export type Guest = {
-  id: number;
+  id: string;
   name: string;
   email: string;
   code: string;
-  emailSent: number;
+  emailSent: boolean;
   emailError: string | null;
-  checkedIn: number;
+  checkedIn: boolean;
   checkedInAt: string | null;
   createdAt: string;
 };
 
+type GuestDoc = Omit<Guest, "id">;
+
 declare global {
   // eslint-disable-next-line no-var
-  var __dinnerDb: Database.Database | undefined;
+  var __dinnerMongo: Promise<MongoClient> | undefined;
 }
 
-function open(): Database.Database {
-  const dir = path.join(process.cwd(), "data");
-  fs.mkdirSync(dir, { recursive: true });
-  const db = new Database(path.join(dir, "dinner.db"));
-  db.pragma("journal_mode = WAL");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS guests (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      code TEXT NOT NULL UNIQUE,
-      emailSent INTEGER NOT NULL DEFAULT 0,
-      emailError TEXT,
-      checkedIn INTEGER NOT NULL DEFAULT 0,
-      checkedInAt TEXT,
-      createdAt TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
-  return db;
+function clientPromise(): Promise<MongoClient> {
+  if (!global.__dinnerMongo) {
+    const uri = process.env.MONGODB_URI;
+    if (!uri) throw new Error("MONGODB_URI is not set in .env.local");
+    global.__dinnerMongo = new MongoClient(uri).connect().then(async (client) => {
+      await client
+        .db()
+        .collection("guests")
+        .createIndexes([
+          { key: { code: 1 }, unique: true },
+          { key: { email: 1 }, unique: true },
+        ]);
+      return client;
+    });
+  }
+  return global.__dinnerMongo;
 }
 
-export function db(): Database.Database {
-  if (!global.__dinnerDb) global.__dinnerDb = open();
-  return global.__dinnerDb;
+async function guests(): Promise<Collection<GuestDoc>> {
+  const client = await clientPromise();
+  // db name comes from the URI path (e.g. .../churchDinnerDB)
+  return client.db().collection<GuestDoc>("guests");
+}
+
+function now(): string {
+  // "YYYY-MM-DD HH:MM:SS" in the event's timezone
+  return new Date().toLocaleString("sv-SE", { timeZone: "Africa/Lagos" });
+}
+
+function toGuest(doc: WithId<GuestDoc>): Guest {
+  const { _id, ...rest } = doc;
+  return { id: _id.toHexString(), ...rest };
 }
 
 // Unambiguous alphabet: no 0/O, 1/I/L.
@@ -56,77 +64,91 @@ function newCode(): string {
   return out;
 }
 
-export function listGuests(): Guest[] {
-  return db()
-    .prepare("SELECT * FROM guests ORDER BY createdAt DESC, id DESC")
-    .all() as Guest[];
+export async function listGuests(): Promise<Guest[]> {
+  const col = await guests();
+  const docs = await col.find().sort({ createdAt: -1, _id: -1 }).toArray();
+  return docs.map(toGuest);
 }
 
-export function getGuest(id: number): Guest | undefined {
-  return db().prepare("SELECT * FROM guests WHERE id = ?").get(id) as
-    | Guest
-    | undefined;
+export async function getGuest(id: string): Promise<Guest | null> {
+  if (!ObjectId.isValid(id)) return null;
+  const col = await guests();
+  const doc = await col.findOne({ _id: new ObjectId(id) });
+  return doc && toGuest(doc);
 }
 
-export function getGuestByCode(code: string): Guest | undefined {
-  return db().prepare("SELECT * FROM guests WHERE code = ?").get(code) as
-    | Guest
-    | undefined;
+export async function getGuestByCode(code: string): Promise<Guest | null> {
+  const col = await guests();
+  const doc = await col.findOne({ code });
+  return doc && toGuest(doc);
 }
 
-export function addGuest(name: string, email: string): Guest {
-  for (;;) {
-    const code = newCode();
-    try {
-      const info = db()
-        .prepare("INSERT INTO guests (name, email, code) VALUES (?, ?, ?)")
-        .run(name, email, code);
-      return getGuest(Number(info.lastInsertRowid))!;
-    } catch (e) {
-      // Retry only on the (vanishingly rare) code collision.
-      if (!(e instanceof Error) || !e.message.includes("UNIQUE")) throw e;
-    }
-  }
+export async function getGuestByEmail(email: string): Promise<Guest | null> {
+  const col = await guests();
+  const doc = await col.findOne({ email });
+  return doc && toGuest(doc);
 }
 
-export function updateGuest(
-  id: number,
+export async function addGuest(name: string, email: string): Promise<Guest> {
+  const col = await guests();
+  const doc: GuestDoc = {
+    name,
+    email,
+    code: newCode(),
+    emailSent: false,
+    emailError: null,
+    checkedIn: false,
+    checkedInAt: null,
+    createdAt: now(),
+  };
+  const { insertedId } = await col.insertOne(doc);
+  return toGuest({ ...doc, _id: insertedId });
+}
+
+export async function updateGuest(
+  id: string,
   fields: { name?: string; email?: string }
-): Guest | undefined {
-  const guest = getGuest(id);
-  if (!guest) return undefined;
-  const name = fields.name ?? guest.name;
-  const email = fields.email ?? guest.email;
-  // A changed address hasn't received anything yet — reset the sent flag.
-  const emailChanged = email !== guest.email;
-  db()
-    .prepare(
-      "UPDATE guests SET name = ?, email = ?, emailSent = ?, emailError = ? WHERE id = ?"
-    )
-    .run(
-      name,
-      email,
-      emailChanged ? 0 : guest.emailSent,
-      emailChanged ? null : guest.emailError,
-      id
-    );
-  return getGuest(id);
-}
-
-export function deleteGuest(id: number): boolean {
-  return db().prepare("DELETE FROM guests WHERE id = ?").run(id).changes > 0;
-}
-
-export function recordEmailResult(id: number, ok: boolean, error?: string) {
-  if (ok) {
-    db()
-      .prepare("UPDATE guests SET emailSent = 1, emailError = NULL WHERE id = ?")
-      .run(id);
-  } else {
-    db()
-      .prepare("UPDATE guests SET emailError = ? WHERE id = ?")
-      .run(error ?? "Could not send", id);
+): Promise<Guest | null> {
+  const guest = await getGuest(id);
+  if (!guest) return null;
+  const set: Partial<GuestDoc> = {};
+  if (fields.name !== undefined) set.name = fields.name;
+  if (fields.email !== undefined && fields.email !== guest.email) {
+    // A changed address hasn't received anything yet — reset the sent flag.
+    set.email = fields.email;
+    set.emailSent = false;
+    set.emailError = null;
   }
+  const col = await guests();
+  const doc = await col.findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $set: set },
+    { returnDocument: "after" }
+  );
+  return doc && toGuest(doc);
+}
+
+export async function deleteGuest(id: string): Promise<boolean> {
+  if (!ObjectId.isValid(id)) return false;
+  const col = await guests();
+  const res = await col.deleteOne({ _id: new ObjectId(id) });
+  return res.deletedCount > 0;
+}
+
+export async function recordEmailResult(
+  id: string,
+  ok: boolean,
+  error?: string
+): Promise<void> {
+  const col = await guests();
+  await col.updateOne(
+    { _id: new ObjectId(id) },
+    {
+      $set: ok
+        ? { emailSent: true, emailError: null }
+        : { emailError: error ?? "Could not send" },
+    }
+  );
 }
 
 export type CheckInResult =
@@ -134,17 +156,16 @@ export type CheckInResult =
   | { status: "already"; guest: Guest }
   | { status: "ok"; guest: Guest };
 
-export function checkIn(code: string): CheckInResult {
-  const run = db().transaction((c: string): CheckInResult => {
-    const guest = getGuestByCode(c);
-    if (!guest) return { status: "not_found" };
-    if (guest.checkedIn) return { status: "already", guest };
-    db()
-      .prepare(
-        "UPDATE guests SET checkedIn = 1, checkedInAt = datetime('now', 'localtime') WHERE id = ?"
-      )
-      .run(guest.id);
-    return { status: "ok", guest: getGuest(guest.id)! };
-  });
-  return run(code);
+export async function checkIn(code: string): Promise<CheckInResult> {
+  const col = await guests();
+  // Atomic: only one scan can flip checkedIn from false to true.
+  const doc = await col.findOneAndUpdate(
+    { code, checkedIn: false },
+    { $set: { checkedIn: true, checkedInAt: now() } },
+    { returnDocument: "after" }
+  );
+  if (doc) return { status: "ok", guest: toGuest(doc) };
+  const existing = await col.findOne({ code });
+  if (!existing) return { status: "not_found" };
+  return { status: "already", guest: toGuest(existing) };
 }
