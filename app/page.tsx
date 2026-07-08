@@ -1,65 +1,507 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+type Guest = {
+  id: number;
+  name: string;
+  email: string;
+  code: string;
+  emailSent: number;
+  emailError: string | null;
+  checkedIn: number;
+  checkedInAt: string | null;
+  createdAt: string;
+};
+
+const EVENT = process.env.NEXT_PUBLIC_EVENT_NAME || "Church Dinner";
+
+const AVATAR_TONES = [
+  "bg-wine/10 text-wine",
+  "bg-brass/15 text-brass",
+  "bg-leaf/10 text-leaf",
+  "bg-ink/10 text-ink",
+];
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+}
+
+function whatsAppShareUrl(guest: Guest) {
+  const link = `${window.location.origin}/ticket/${guest.code}`;
+  const text =
+    `Hello ${guest.name}! 🎉 Your seat at ${EVENT} is confirmed.\n\n` +
+    `Here is your personal ticket — it admits one person and will be scanned at the entrance:\n${link}`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+export default function Dashboard() {
+  const router = useRouter();
+  const [guests, setGuests] = useState<Guest[] | null>(null);
+  const [tab, setTab] = useState<"list" | "in">("list");
+  const [query, setQuery] = useState("");
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [addError, setAddError] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  const [selected, setSelected] = useState<Guest | null>(null);
+  const [sendingId, setSendingId] = useState<number | null>(null);
+
+  const [editing, setEditing] = useState<Guest | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function showToast(kind: "ok" | "err", text: string) {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ kind, text });
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  }
+
+  const refresh = useCallback(async () => {
+    const res = await fetch("/api/guests", { cache: "no-store" });
+    if (res.status === 401) {
+      router.replace("/login");
+      return;
+    }
+    if (res.ok) {
+      const fresh: Guest[] = (await res.json()).guests;
+      setGuests(fresh);
+      setSelected((cur) => (cur ? (fresh.find((g) => g.id === cur.id) ?? null) : cur));
+    }
+  }, [router]);
+
+  useEffect(() => {
+    refresh();
+    const t = setInterval(refresh, 5000);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  async function addGuest(e: React.FormEvent) {
+    e.preventDefault();
+    setAdding(true);
+    setAddError("");
+    const res = await fetch("/api/guests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setName("");
+      setEmail("");
+      showToast("ok", `${data.guest.name} added — now send their ticket`);
+      await refresh();
+    } else {
+      setAddError(data.error ?? "Could not add this person");
+    }
+    setAdding(false);
+  }
+
+  async function sendEmail(guest: Guest) {
+    setSendingId(guest.id);
+    const res = await fetch(`/api/guests/${guest.id}/send-email`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      showToast("ok", `Ticket emailed to ${guest.email}`);
+    } else {
+      showToast("err", data.error ?? "Could not send the email");
+    }
+    setSendingId(null);
+    refresh();
+  }
+
+  function openEdit(guest: Guest) {
+    setSelected(null);
+    setEditing(guest);
+    setEditName(guest.name);
+    setEditEmail(guest.email);
+    setEditError("");
+  }
+
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    setSavingEdit(true);
+    setEditError("");
+    const res = await fetch(`/api/guests/${editing.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: editName, email: editEmail }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setEditing(null);
+      showToast("ok", "Guest details updated");
+      refresh();
+    } else {
+      setEditError(data.error ?? "Could not save changes");
+    }
+    setSavingEdit(false);
+  }
+
+  async function removeGuest(guest: Guest) {
+    if (!confirm(`Remove ${guest.name} from the list? Their ticket will stop working.`)) return;
+    setSelected(null);
+    await fetch(`/api/guests/${guest.id}`, { method: "DELETE" });
+    showToast("ok", `${guest.name} removed from the list`);
+    refresh();
+  }
+
+  async function signOut() {
+    await fetch("/api/logout", { method: "POST" });
+    router.replace("/login");
+  }
+
+  const all = guests ?? [];
+  const checkedIn = all
+    .filter((g) => g.checkedIn)
+    .sort((a, b) => (b.checkedInAt ?? "").localeCompare(a.checkedInAt ?? ""));
+  const q = query.trim().toLowerCase();
+  const source = tab === "list" ? all : checkedIn;
+  const shown = q
+    ? source.filter(
+        (g) => g.name.toLowerCase().includes(q) || g.email.toLowerCase().includes(q)
+      )
+    : source;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 sm:px-6 sm:pb-10">
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] tracking-[0.35em] text-brass">GUEST LIST</p>
+          <h1 className="mt-0.5 truncate font-display text-3xl sm:text-4xl">{EVENT}</h1>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link href="/scan" className="btn-wine hidden px-4 py-2 sm:inline-flex">
+            Open scanner
+          </Link>
+          <button onClick={signOut} className="btn-quiet">
+            Sign out
+          </button>
         </div>
-      </main>
-    </div>
+      </header>
+
+      <section className="mt-5 grid grid-cols-3 divide-x divide-line border border-line bg-card">
+        {(
+          [
+            ["On the list", all.length],
+            ["Emailed", all.filter((g) => g.emailSent).length],
+            ["Checked in", checkedIn.length],
+          ] as const
+        ).map(([label, n]) => (
+          <div key={label} className="px-3 py-3 text-center sm:px-4">
+            <p className="font-display text-2xl sm:text-3xl">{n}</p>
+            <p className="text-[11px] tracking-wide text-faint uppercase">{label}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-4 border border-line bg-card p-4 sm:p-5">
+        <h2 className="font-display text-xl">Add a paid guest</h2>
+        <p className="mt-0.5 text-sm text-faint">
+          Once payment is confirmed, add them here — then send their ticket.
+        </p>
+        <form onSubmit={addGuest} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            className="field min-h-11 sm:flex-1"
+            placeholder="Full name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="off"
+            required
+          />
+          <input
+            type="email"
+            className="field min-h-11 sm:flex-1"
+            placeholder="Email address"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="off"
+            required
+          />
+          <button className="btn-wine min-h-11 px-5" disabled={adding}>
+            {adding ? "Adding…" : "Add to list"}
+          </button>
+        </form>
+        {addError && <p className="mt-2 text-sm text-ember">{addError}</p>}
+      </section>
+
+      <section className="mt-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid grid-cols-2 gap-1 border border-line bg-card p-1 sm:inline-flex">
+            <button
+              onClick={() => setTab("list")}
+              className={`btn min-h-10 ${tab === "list" ? "bg-ink text-ivory" : "text-soft hover:text-ink"}`}
+            >
+              Everyone ({all.length})
+            </button>
+            <button
+              onClick={() => setTab("in")}
+              className={`btn min-h-10 ${tab === "in" ? "bg-ink text-ivory" : "text-soft hover:text-ink"}`}
+            >
+              Checked in ({checkedIn.length})
+            </button>
+          </div>
+          <input
+            type="text"
+            className="field min-h-11 sm:max-w-56"
+            placeholder="Search name or email"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+
+        <div className="mt-3 overflow-hidden border border-line bg-card">
+          {guests === null ? (
+            <p className="p-6 text-sm text-faint">Loading the list…</p>
+          ) : shown.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="font-display text-xl">
+                {tab === "in" ? "No arrivals yet" : q ? "No matches" : "The list is empty"}
+              </p>
+              <p className="mt-1 text-sm text-faint">
+                {tab === "in"
+                  ? "Guests appear here the moment their ticket is scanned."
+                  : q
+                    ? "Try a different name or email."
+                    : "Add the first paid guest above to get started."}
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-line/70">
+              {shown.map((g) => (
+                <li key={g.id}>
+                  <div className="flex items-center gap-3 px-3 py-3 transition-colors active:bg-ivory/60 sm:px-4 hover:bg-ivory/40">
+                    <button
+                      onClick={() => setSelected(g)}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                      aria-label={`Options for ${g.name}`}
+                    >
+                      <span
+                        className={`flex size-11 shrink-0 items-center justify-center rounded-full font-display text-lg ${AVATAR_TONES[g.id % AVATAR_TONES.length]}`}
+                        aria-hidden
+                      >
+                        {initials(g.name)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{g.name}</span>
+                        <span className="block truncate text-sm text-faint">{g.email}</span>
+                        <span className="mt-1 flex flex-wrap gap-1.5">
+                          {g.checkedIn ? (
+                            <span className="chip bg-leaf/10 text-leaf">
+                              ✓ In · {g.checkedInAt?.slice(11, 16)}
+                            </span>
+                          ) : g.emailError ? (
+                            <span className="chip bg-ember/10 text-ember">Email failed</span>
+                          ) : g.emailSent ? (
+                            <span className="chip bg-brass/15 text-brass">Ticket sent</span>
+                          ) : (
+                            <span className="chip bg-line/60 text-soft">No ticket yet</span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => sendEmail(g)}
+                      disabled={sendingId === g.id}
+                      className={`${g.emailSent ? "btn-quiet" : "btn-wine"} min-h-10 shrink-0`}
+                    >
+                      {sendingId === g.id ? "Sending…" : g.emailSent ? "Send again" : "Send email"}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* Floating scanner button on mobile */}
+      <Link
+        href="/scan"
+        className="fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-full bg-wine px-5 py-3.5 text-sm font-bold text-ivory shadow-lg shadow-night/25 active:scale-95 sm:hidden"
+        style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <span aria-hidden>▣</span> Scan tickets
+      </Link>
+
+      {/* Guest action sheet */}
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-night/50 sm:items-center sm:p-4"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            role="dialog"
+            aria-label={`Actions for ${selected.name}`}
+            onClick={(e) => e.stopPropagation()}
+            className="sheet-in w-full max-w-md rounded-t-2xl border border-line bg-card pb-[max(env(safe-area-inset-bottom),12px)] sm:rounded-lg sm:pb-3"
+          >
+            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line sm:hidden" />
+            <div className="flex items-center gap-3 px-5 pt-4 pb-3">
+              <span
+                className={`flex size-12 shrink-0 items-center justify-center rounded-full font-display text-xl ${AVATAR_TONES[selected.id % AVATAR_TONES.length]}`}
+                aria-hidden
+              >
+                {initials(selected.name)}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-display text-2xl leading-tight">{selected.name}</p>
+                <p className="truncate text-sm text-faint">{selected.email}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5 px-5 pb-3">
+              {selected.checkedIn ? (
+                <span className="chip bg-leaf/10 text-leaf">
+                  ✓ Checked in at {selected.checkedInAt?.slice(11, 16)}
+                </span>
+              ) : (
+                <span className="chip bg-line/60 text-soft">Not arrived yet</span>
+              )}
+              {selected.emailError ? (
+                <span className="chip bg-ember/10 text-ember">Last email failed</span>
+              ) : selected.emailSent ? (
+                <span className="chip bg-brass/15 text-brass">Ticket sent</span>
+              ) : (
+                <span className="chip bg-line/60 text-soft">Ticket not sent</span>
+              )}
+            </div>
+            {selected.emailError && (
+              <p className="mx-5 mb-3 rounded-xs border border-ember/30 bg-ember/5 px-3 py-2 text-sm text-ember">
+                {selected.emailError}
+              </p>
+            )}
+            <div className="border-t border-line/70 px-2 py-2">
+              <button
+                onClick={() => sendEmail(selected)}
+                disabled={sendingId === selected.id}
+                className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60 disabled:opacity-50"
+              >
+                <span className="w-6 text-center" aria-hidden>✉️</span>
+                {sendingId === selected.id
+                  ? "Sending…"
+                  : selected.emailSent
+                    ? "Send ticket again"
+                    : "Send ticket by email"}
+              </button>
+              <button
+                onClick={() => window.open(whatsAppShareUrl(selected), "_blank")}
+                className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"
+              >
+                <span className="w-6 text-center" aria-hidden>💬</span>
+                Share ticket on WhatsApp
+              </button>
+              <a
+                href={`/ticket/${selected.code}`}
+                target="_blank"
+                className="flex min-h-12 w-full items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"
+              >
+                <span className="w-6 text-center" aria-hidden>🎟️</span>
+                View ticket
+              </a>
+              <button
+                onClick={() => openEdit(selected)}
+                className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"
+              >
+                <span className="w-6 text-center" aria-hidden>✏️</span>
+                Edit name or email
+              </button>
+              <button
+                onClick={() => removeGuest(selected)}
+                className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium text-ember hover:bg-ember/5"
+              >
+                <span className="w-6 text-center" aria-hidden>🗑️</span>
+                Remove from list
+              </button>
+            </div>
+            <div className="px-4 pt-1">
+              <button onClick={() => setSelected(null)} className="btn-quiet min-h-11 w-full">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit dialog */}
+      {editing && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-night/50 sm:items-center sm:p-4"
+          onClick={() => setEditing(null)}
+        >
+          <form
+            onSubmit={saveEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="sheet-in w-full max-w-md rounded-t-2xl border border-line bg-card p-5 pb-[max(env(safe-area-inset-bottom),20px)] sm:rounded-lg sm:p-6"
+          >
+            <h2 className="font-display text-2xl">Edit guest</h2>
+            <label className="mt-4 block text-sm font-medium text-soft">
+              Name
+              <input
+                type="text"
+                className="field mt-1.5 min-h-11"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                required
+              />
+            </label>
+            <label className="mt-3 block text-sm font-medium text-soft">
+              Email
+              <input
+                type="email"
+                className="field mt-1.5 min-h-11"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                required
+              />
+            </label>
+            <p className="mt-2 text-xs text-faint">
+              Changing the email resets its status to “not sent”, so you can send the ticket to
+              the corrected address.
+            </p>
+            {editError && <p className="mt-2 text-sm text-ember">{editError}</p>}
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="btn-quiet min-h-11 flex-1"
+              >
+                Cancel
+              </button>
+              <button className="btn-wine min-h-11 flex-1" disabled={savingEdit}>
+                {savingEdit ? "Saving…" : "Save changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div
+          role="status"
+          className={`toast-in fixed bottom-20 left-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-md px-4 py-3 text-center text-sm font-medium text-ivory shadow-lg sm:bottom-6 ${
+            toast.kind === "ok" ? "bg-ink" : "bg-ember"
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+    </main>
   );
 }

@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Church Dinner — tickets & check-in
 
-## Getting Started
+A small app for the church dinner. Payments happen outside the app; once the
+team confirms someone has paid (e.g. on WhatsApp), they add the person here.
+Each guest gets a personal QR ticket that admits **one person, scanned once**.
 
-First, run the development server:
+## What it does
+
+- **Add a paid guest** — name + email. Invalid or duplicate emails are rejected.
+- **Send email / Send again** — emails the guest a place-card ticket (QR code
+  with their name on it). The button label follows the `emailSent` flag, and
+  failures (e.g. a bad address) are shown on the row so you can edit and resend.
+- **WhatsApp** — share the guest's ticket link straight into WhatsApp. Guests
+  can also share/save their ticket image from their own ticket page.
+- **Edit / Remove** — fix a name or email anytime. Changing the email resets
+  the "sent" status so you remember to resend.
+- **Scanner** (`/scan`) — point a phone camera at a ticket. Green = welcome in,
+  amber = already checked in (with the time), red = not on the list. The
+  "Checked in" tab updates as people enter.
+
+## Running it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sign in with the password from `.env.local` (`ADMIN_PASSWORD` — change it!).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Configuration (`.env.local`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | What it is |
+| --- | --- |
+| `ADMIN_PASSWORD` | Shared password for the team dashboard |
+| `EVENT_NAME` / `NEXT_PUBLIC_EVENT_NAME` | Event name shown on tickets, emails and pages (keep both the same) |
+| `APP_URL` | Public URL of the deployed app — used inside QR codes and email links. **Must be set to the real domain before sending tickets.** |
+| `SMTP_HOST/PORT/USER/PASS` | Mail server credentials |
+| `MAIL_FROM` | The "from" line on ticket emails |
 
-## Learn More
+### Sending email with Gmail
 
-To learn more about Next.js, take a look at the following resources:
+1. Turn on 2-step verification on the Gmail account.
+2. Create an App Password: <https://myaccount.google.com/apppasswords>
+3. Put the Gmail address in `SMTP_USER` and the 16-character app password in
+   `SMTP_PASS`. Leave `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploying
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The app stores its guest list in a SQLite file at `data/dinner.db`, so it needs
+a host with a **persistent disk** — e.g. Railway, Fly.io, Render (paid disk),
+or any small VPS. Serverless hosts like Vercel will lose the database between
+deploys. The scanner needs the site on **HTTPS** for camera access (any of the
+hosts above provide this automatically).
 
-## Deploy on Vercel
+```bash
+npm run build
+npm start
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Back up `data/dinner.db` before the event day, just in case.

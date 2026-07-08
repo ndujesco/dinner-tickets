@@ -1,0 +1,77 @@
+import nodemailer from "nodemailer";
+import type { Guest } from "./db";
+import { eventName, ticketImage, ticketUrl } from "./ticket";
+
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function transporter() {
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+    throw new Error(
+      "Email is not configured yet — set SMTP_HOST, SMTP_USER and SMTP_PASS in .env.local"
+    );
+  }
+  const port = Number(SMTP_PORT || 465);
+  return nodemailer.createTransport({
+    host: SMTP_HOST,
+    port,
+    secure: port === 465,
+    auth: { user: SMTP_USER, pass: SMTP_PASS },
+  });
+}
+
+function emailHtml(guest: Guest): string {
+  const event = eventName();
+  return `
+  <div style="margin:0;padding:32px 16px;background:#F7F2E9;font-family:Georgia,'Times New Roman',serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td align="center">
+        <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#FFFDF8;border:1px solid #E4D9C3;">
+          <tr><td style="height:6px;background:#A8781F;font-size:0;line-height:0;">&nbsp;</td></tr>
+          <tr><td style="padding:40px 40px 8px;text-align:center;">
+            <p style="margin:0;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:5px;color:#A8781F;">YOU&rsquo;RE CONFIRMED</p>
+            <h1 style="margin:14px 0 0;font-size:32px;font-weight:normal;color:#2B2118;">${event}</h1>
+          </td></tr>
+          <tr><td style="padding:20px 40px 0;text-align:center;">
+            <p style="margin:0;font-size:17px;line-height:1.6;color:#4A4038;">
+              Dear ${guest.name},<br/><br/>
+              Thank you — your payment has been received and your seat at the dinner is confirmed.
+              Your personal ticket is below. Please have it ready on your phone at the entrance,
+              where it will be scanned before you&rsquo;re admitted.
+            </p>
+          </td></tr>
+          <tr><td style="padding:28px 40px;text-align:center;">
+            <img src="cid:ticket" alt="Your dinner ticket QR code" width="360" style="width:360px;max-width:100%;border:1px solid #E4D9C3;"/>
+          </td></tr>
+          <tr><td style="padding:0 40px 8px;text-align:center;">
+            <p style="margin:0;font-size:14px;line-height:1.6;color:#8A7B6C;">
+              This ticket admits <strong style="color:#7A2733;">one person only</strong> and can be scanned once.
+              If the image doesn&rsquo;t load, you can open your ticket here:<br/>
+              <a href="${ticketUrl(guest.code)}" style="color:#7A2733;">${ticketUrl(guest.code)}</a>
+            </p>
+          </td></tr>
+          <tr><td style="padding:28px 40px 36px;text-align:center;">
+            <p style="margin:0;font-size:15px;color:#4A4038;">We look forward to having you at the table.</p>
+          </td></tr>
+          <tr><td style="height:6px;background:#A8781F;font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </div>`;
+}
+
+export async function sendTicketEmail(guest: Guest): Promise<void> {
+  if (!EMAIL_RE.test(guest.email)) {
+    throw new Error(`"${guest.email}" doesn't look like a valid email address`);
+  }
+  const png = await ticketImage(guest);
+  await transporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER,
+    to: guest.email,
+    subject: `Your ticket — ${eventName()}`,
+    html: emailHtml(guest),
+    attachments: [
+      { filename: "dinner-ticket.png", content: png, cid: "ticket" },
+    ],
+  });
+}

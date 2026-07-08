@@ -1,26 +1,86 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  --color-ivory: #f7f2e9;
+  --color-card: #fffdf8;
+  --color-ink: #2b2118;
+  --color-soft: #4a4038;
+  --color-faint: #8a7b6c;
+  --color-line: #e4d9c3;
+  --color-brass: #a8781f;
+  --color-wine: #7a2733;
+  --color-wine-deep: #5c1c26;
+  --color-leaf: #3e6b4f;
+  --color-ember: #a63a2b;
+  --color-night: #1c1410;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-display: var(--font-display), Georgia, serif;
+  --font-body: var(--font-body), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+}
+
+@layer components {
+  .btn,
+  .btn-wine,
+  .btn-quiet {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xs px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap;
+  }
+  .btn-wine {
+    @apply bg-wine text-ivory hover:bg-wine-deep;
+  }
+  .btn-quiet {
+    @apply border border-line bg-card text-soft hover:border-brass hover:text-ink;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+  .field {
+    @apply w-full rounded-xs border border-line bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-faint/70 focus:border-brass;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.sheet-in {
+  animation: sheet-in 0.22s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translate(-50%, 8px);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+.toast-in {
+  animation: toast-in 0.2s ease-out;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brass);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
