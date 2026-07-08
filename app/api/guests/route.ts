@@ -14,18 +14,20 @@ export async function POST(req: NextRequest) {
   if (!name) {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
   }
-  if (!EMAIL_RE.test(email)) {
-    return NextResponse.json(
-      { error: `"${email || "(empty)"}" is not a valid email address` },
-      { status: 400 }
-    );
-  }
-  const duplicate = await getGuestByEmail(email);
-  if (duplicate) {
-    return NextResponse.json(
-      { error: `${duplicate.name} is already on the list with this email` },
-      { status: 409 }
-    );
+  if (email) {
+    if (!EMAIL_RE.test(email)) {
+      return NextResponse.json(
+        { error: `"${email}" is not a valid email address` },
+        { status: 400 }
+      );
+    }
+    const duplicate = await getGuestByEmail(email);
+    if (duplicate) {
+      return NextResponse.json(
+        { error: `${duplicate.name} is already on the list with this email` },
+        { status: 409 }
+      );
+    }
   }
   return NextResponse.json({ guest: await addGuest(name, email) }, { status: 201 });
 }

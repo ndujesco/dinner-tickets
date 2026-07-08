@@ -10,8 +10,10 @@ Each guest gets a personal QR ticket that admits **one person, scanned once**.
 - **Send email / Send again**: emails the guest a place-card ticket (QR code
   with their name on it). The button label follows the `emailSent` flag, and
   failures (e.g. a bad address) are shown on the row so you can edit and resend.
-- **WhatsApp**: share the guest's ticket link straight into WhatsApp. Guests
-  can also share/save their ticket image from their own ticket page.
+- **Copy ticket link**: copies the guest's ticket URL to paste anywhere
+  (WhatsApp, SMS). Guests can also copy the link or save their ticket image
+  from their own ticket page. Email is optional; guests without one show a
+  "Needs email" tag, and Send email prompts you to add an address first.
 - **Edit / Remove**: fix a name or email anytime. Changing the email resets
   the "sent" status so you remember to resend.
 - **Scanner** (`/scan`): point a phone camera at a ticket. Green = welcome in,

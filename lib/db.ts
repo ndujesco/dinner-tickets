@@ -25,13 +25,19 @@ function clientPromise(): Promise<MongoClient> {
     const uri = process.env.MONGODB_URI;
     if (!uri) throw new Error("MONGODB_URI is not set in .env.local");
     global.__dinnerMongo = new MongoClient(uri).connect().then(async (client) => {
-      await client
-        .db()
-        .collection("guests")
-        .createIndexes([
-          { key: { code: 1 }, unique: true },
-          { key: { email: 1 }, unique: true },
-        ]);
+      const col = client.db().collection("guests");
+      // replace the old full unique email index with a partial one,
+      // so any number of guests can be saved without an email
+      await col.dropIndex("email_1").catch(() => {});
+      await col.createIndexes([
+        { key: { code: 1 }, unique: true },
+        {
+          key: { email: 1 },
+          unique: true,
+          name: "email_unique_when_set",
+          partialFilterExpression: { email: { $exists: true, $gt: "" } },
+        },
+      ]);
       return client;
     });
   }

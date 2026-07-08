@@ -39,7 +39,7 @@ export default async function TicketPage({
             width={720}
             height={1000}
           />
-          <ShareButtons code={guest.code} name={guest.name} />
+          <ShareButtons code={guest.code} />
         </div>
       )}
     </main>

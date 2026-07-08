@@ -22,18 +22,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
   if (body.email !== undefined) {
     const email = String(body.email).trim().toLowerCase();
-    if (!EMAIL_RE.test(email)) {
-      return NextResponse.json(
-        { error: `"${email || "(empty)"}" is not a valid email address` },
-        { status: 400 }
-      );
-    }
-    const other = await getGuestByEmail(email);
-    if (other && other.id !== id) {
-      return NextResponse.json(
-        { error: `${other.name} is already on the list with this email` },
-        { status: 409 }
-      );
+    if (email) {
+      if (!EMAIL_RE.test(email)) {
+        return NextResponse.json(
+          { error: `"${email}" is not a valid email address` },
+          { status: 400 }
+        );
+      }
+      const other = await getGuestByEmail(email);
+      if (other && other.id !== id) {
+        return NextResponse.json(
+          { error: `${other.name} is already on the list with this email` },
+          { status: 409 }
+        );
+      }
     }
     fields.email = email;
   }

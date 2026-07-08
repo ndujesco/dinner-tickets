@@ -40,12 +40,19 @@ function initials(name: string) {
     .join("");
 }
 
-function whatsAppShareUrl(guest: Guest) {
-  const link = `${window.location.origin}/ticket/${guest.code}`;
-  const text =
-    `Hello ${guest.name}! 🎉 Your seat at ${EVENT} is confirmed.\n\n` +
-    `Here is your personal ticket. It admits one person and will be scanned at the entrance:\n${link}`;
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }
 }
 
 export default function Dashboard() {
@@ -118,6 +125,11 @@ export default function Dashboard() {
   }
 
   async function sendEmail(guest: Guest) {
+    if (!guest.email) {
+      showToast("err", `${guest.name} has no email address yet. Add one to send the ticket.`);
+      openEdit(guest);
+      return;
+    }
     setSendingId(guest.id);
     const res = await fetch(`/api/guests/${guest.id}/send-email`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
@@ -234,11 +246,10 @@ export default function Dashboard() {
           <input
             type="email"
             className="field min-h-11 sm:flex-1"
-            placeholder="Email address"
+            placeholder="Email address (optional)"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="off"
-            required
           />
           <button className="btn-wine min-h-11 px-5" disabled={adding}>
             {adding ? "Adding…" : "Add to list"}
@@ -306,12 +317,16 @@ export default function Dashboard() {
                       </span>
                       <span className="min-w-0">
                         <span className="block truncate font-medium">{g.name}</span>
-                        <span className="block truncate text-sm text-faint">{g.email}</span>
+                        <span className="block truncate text-sm text-faint">
+                          {g.email || "No email address yet"}
+                        </span>
                         <span className="mt-1 flex flex-wrap gap-1.5">
                           {g.checkedIn ? (
                             <span className="chip bg-leaf/10 text-leaf">
                               ✓ In · {g.checkedInAt?.slice(11, 16)}
                             </span>
+                          ) : !g.email ? (
+                            <span className="chip bg-brass/15 text-brass">Needs email</span>
                           ) : g.emailError ? (
                             <span className="chip bg-ember/10 text-ember">Email failed</span>
                           ) : g.emailSent ? (
@@ -370,7 +385,9 @@ export default function Dashboard() {
               </span>
               <div className="min-w-0">
                 <p className="truncate font-display text-2xl leading-tight">{selected.name}</p>
-                <p className="truncate text-sm text-faint">{selected.email}</p>
+                <p className="truncate text-sm text-faint">
+                  {selected.email || "No email address yet"}
+                </p>
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5 px-5 pb-3">
@@ -381,7 +398,9 @@ export default function Dashboard() {
               ) : (
                 <span className="chip bg-line/60 text-soft">Not arrived yet</span>
               )}
-              {selected.emailError ? (
+              {!selected.email ? (
+                <span className="chip bg-brass/15 text-brass">Needs an email address</span>
+              ) : selected.emailError ? (
                 <span className="chip bg-ember/10 text-ember">Last email failed</span>
               ) : selected.emailSent ? (
                 <span className="chip bg-brass/15 text-brass">Ticket sent</span>
@@ -410,11 +429,16 @@ export default function Dashboard() {
                 </button>
               )}
               <button
-                onClick={() => window.open(whatsAppShareUrl(selected), "_blank")}
+                onClick={async () => {
+                  const ok = await copyText(
+                    `${window.location.origin}/ticket/${selected.code}`
+                  );
+                  showToast(ok ? "ok" : "err", ok ? "Ticket link copied" : "Could not copy the link");
+                }}
                 className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"
               >
-                <span className="w-6 text-center" aria-hidden>💬</span>
-                Share ticket on WhatsApp
+                <span className="w-6 text-center" aria-hidden>🔗</span>
+                Copy ticket link
               </button>
               <a
                 href={`/ticket/${selected.code}`}
@@ -471,13 +495,12 @@ export default function Dashboard() {
               />
             </label>
             <label className="mt-3 block text-sm font-medium text-soft">
-              Email
+              Email (optional)
               <input
                 type="email"
                 className="field mt-1.5 min-h-11"
                 value={editEmail}
                 onChange={(e) => setEditEmail(e.target.value)}
-                required
               />
             </label>
             <p className="mt-2 text-xs text-faint">

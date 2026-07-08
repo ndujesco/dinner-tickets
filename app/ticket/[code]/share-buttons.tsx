@@ -4,19 +4,17 @@ import { useState } from "react";
 
 const EVENT = process.env.NEXT_PUBLIC_EVENT_NAME || "Church Dinner";
 
-export default function ShareButtons({
-  code,
-  name,
-}: {
-  code: string;
-  name: string;
-}) {
+export default function ShareButtons({ code }: { code: string }) {
   const [note, setNote] = useState("");
 
-  function whatsApp() {
+  async function copyLink() {
     const link = `${window.location.origin}/ticket/${code}`;
-    const text = `🎟 ${name}'s ticket for ${EVENT}. It admits one person and will be scanned at the entrance:\n${link}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+    try {
+      await navigator.clipboard.writeText(link);
+      setNote("Ticket link copied");
+    } catch {
+      setNote(link);
+    }
   }
 
   async function shareImage() {
@@ -34,7 +32,7 @@ export default function ShareButtons({
       a.download = "dinner-ticket.png";
       a.click();
       URL.revokeObjectURL(url);
-      setNote("Ticket image saved to your downloads.");
+      setNote("Ticket image saved to your downloads");
     } catch {
       setNote("Could not share the image. Try a screenshot instead.");
     }
@@ -44,10 +42,10 @@ export default function ShareButtons({
     <div className="mt-5">
       <div className="flex justify-center gap-2">
         <button
-          onClick={whatsApp}
-          className="btn bg-[#25D366] px-4 py-2 text-night hover:opacity-90"
+          onClick={copyLink}
+          className="btn bg-brass px-4 py-2 text-night hover:opacity-90"
         >
-          Share on WhatsApp
+          Copy ticket link
         </button>
         <button
           onClick={shareImage}
@@ -56,7 +54,7 @@ export default function ShareButtons({
           Save / share image
         </button>
       </div>
-      {note && <p className="mt-3 text-sm text-ivory/70">{note}</p>}
+      {note && <p className="mt-3 text-sm break-all text-ivory/70">{note}</p>}
     </div>
   );
 }

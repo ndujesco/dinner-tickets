@@ -65,6 +65,11 @@ function emailHtml(guest: Guest): string {
 }
 
 export async function sendTicketEmail(guest: Guest): Promise<void> {
+  if (!guest.email) {
+    throw new Error(
+      `${guest.name} has no email address yet. Edit the guest and add one first.`
+    );
+  }
   if (!EMAIL_RE.test(guest.email)) {
     throw new Error(`"${guest.email}" doesn't look like a valid email address`);
   }
