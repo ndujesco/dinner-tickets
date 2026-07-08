@@ -8,7 +8,7 @@ function extractCode(raw: string): string {
     const match = url.pathname.match(/\/ticket\/([A-Za-z0-9-]+)/);
     if (match) return match[1];
   } catch {
-    // not a URL — treat as a bare code
+    // not a URL, treat as a bare code
   }
   return raw.trim();
 }

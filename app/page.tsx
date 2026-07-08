@@ -44,7 +44,7 @@ function whatsAppShareUrl(guest: Guest) {
   const link = `${window.location.origin}/ticket/${guest.code}`;
   const text =
     `Hello ${guest.name}! 🎉 Your seat at ${EVENT} is confirmed.\n\n` +
-    `Here is your personal ticket — it admits one person and will be scanned at the entrance:\n${link}`;
+    `Here is your personal ticket. It admits one person and will be scanned at the entrance:\n${link}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
@@ -109,7 +109,7 @@ export default function Dashboard() {
     if (res.ok) {
       setName("");
       setEmail("");
-      showToast("ok", `${data.guest.name} added — now send their ticket`);
+      showToast("ok", `${data.guest.name} added. Now send their ticket.`);
       await refresh();
     } else {
       setAddError(data.error ?? "Could not add this person");
@@ -219,7 +219,7 @@ export default function Dashboard() {
       <section className="mt-4 border border-line bg-card p-4 sm:p-5">
         <h2 className="font-display text-xl">Add a paid guest</h2>
         <p className="mt-0.5 text-sm text-faint">
-          Once payment is confirmed, add them here — then send their ticket.
+          Once payment is confirmed, add them here, then send their ticket.
         </p>
         <form onSubmit={addGuest} className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input
@@ -322,13 +322,15 @@ export default function Dashboard() {
                         </span>
                       </span>
                     </button>
-                    <button
-                      onClick={() => sendEmail(g)}
-                      disabled={sendingId === g.id}
-                      className={`${g.emailSent ? "btn-quiet" : "btn-wine"} min-h-10 shrink-0`}
-                    >
-                      {sendingId === g.id ? "Sending…" : g.emailSent ? "Send again" : "Send email"}
-                    </button>
+                    {!g.checkedIn && (
+                      <button
+                        onClick={() => sendEmail(g)}
+                        disabled={sendingId === g.id}
+                        className={`${g.emailSent ? "btn-quiet" : "btn-wine"} min-h-10 shrink-0`}
+                      >
+                        {sendingId === g.id ? "Sending…" : g.emailSent ? "Send again" : "Send email"}
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}
@@ -393,18 +395,20 @@ export default function Dashboard() {
               </p>
             )}
             <div className="border-t border-line/70 px-2 py-2">
-              <button
-                onClick={() => sendEmail(selected)}
-                disabled={sendingId === selected.id}
-                className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60 disabled:opacity-50"
-              >
-                <span className="w-6 text-center" aria-hidden>✉️</span>
-                {sendingId === selected.id
-                  ? "Sending…"
-                  : selected.emailSent
-                    ? "Send ticket again"
-                    : "Send ticket by email"}
-              </button>
+              {!selected.checkedIn && (
+                <button
+                  onClick={() => sendEmail(selected)}
+                  disabled={sendingId === selected.id}
+                  className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60 disabled:opacity-50"
+                >
+                  <span className="w-6 text-center" aria-hidden>✉️</span>
+                  {sendingId === selected.id
+                    ? "Sending…"
+                    : selected.emailSent
+                      ? "Send ticket again"
+                      : "Send ticket by email"}
+                </button>
+              )}
               <button
                 onClick={() => window.open(whatsAppShareUrl(selected), "_blank")}
                 className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"

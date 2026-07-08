@@ -15,7 +15,7 @@ export default function ShareButtons({
 
   function whatsApp() {
     const link = `${window.location.origin}/ticket/${code}`;
-    const text = `🎟 ${name}'s ticket for ${EVENT} — admits one person, scanned at the entrance:\n${link}`;
+    const text = `🎟 ${name}'s ticket for ${EVENT}. It admits one person and will be scanned at the entrance:\n${link}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   }
 
@@ -36,7 +36,7 @@ export default function ShareButtons({
       URL.revokeObjectURL(url);
       setNote("Ticket image saved to your downloads.");
     } catch {
-      setNote("Could not share the image — try a screenshot instead.");
+      setNote("Could not share the image. Try a screenshot instead.");
     }
   }
 

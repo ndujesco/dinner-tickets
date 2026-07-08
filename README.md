@@ -1,4 +1,4 @@
-# Church Dinner — tickets & check-in
+# Church Dinner tickets & check-in
 
 A small app for the church dinner. Payments happen outside the app; once the
 team confirms someone has paid (e.g. on WhatsApp), they add the person here.
@@ -6,15 +6,15 @@ Each guest gets a personal QR ticket that admits **one person, scanned once**.
 
 ## What it does
 
-- **Add a paid guest** — name + email. Invalid or duplicate emails are rejected.
-- **Send email / Send again** — emails the guest a place-card ticket (QR code
+- **Add a paid guest**: name + email. Invalid or duplicate emails are rejected.
+- **Send email / Send again**: emails the guest a place-card ticket (QR code
   with their name on it). The button label follows the `emailSent` flag, and
   failures (e.g. a bad address) are shown on the row so you can edit and resend.
-- **WhatsApp** — share the guest's ticket link straight into WhatsApp. Guests
+- **WhatsApp**: share the guest's ticket link straight into WhatsApp. Guests
   can also share/save their ticket image from their own ticket page.
-- **Edit / Remove** — fix a name or email anytime. Changing the email resets
+- **Edit / Remove**: fix a name or email anytime. Changing the email resets
   the "sent" status so you remember to resend.
-- **Scanner** (`/scan`) — point a phone camera at a ticket. Green = welcome in,
+- **Scanner** (`/scan`): point a phone camera at a ticket. Green = welcome in,
   amber = already checked in (with the time), red = not on the list. The
   "Checked in" tab updates as people enter.
 
@@ -25,7 +25,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Sign in with the password from `.env.local` (`ADMIN_PASSWORD` — change it!).
+Sign in with the password from `.env.local` (`ADMIN_PASSWORD`, change it!).
 
 ## Configuration (`.env.local`)
 
@@ -33,8 +33,8 @@ Sign in with the password from `.env.local` (`ADMIN_PASSWORD` — change it!).
 | --- | --- |
 | `ADMIN_PASSWORD` | Shared password for the team dashboard |
 | `EVENT_NAME` / `NEXT_PUBLIC_EVENT_NAME` | Event name shown on tickets, emails and pages (keep both the same) |
-| `APP_URL` | Public URL of the deployed app — used inside QR codes and email links. **Must be set to the real domain before sending tickets.** |
-| `MONGODB_URI` | MongoDB Atlas connection string — the database name in the URI path (`churchDinnerDB`) is where guests are stored |
+| `APP_URL` | Public URL of the deployed app, used inside QR codes and email links. **Must be set to the real domain before sending tickets.** |
+| `MONGODB_URI` | MongoDB Atlas connection string; the database name in the URI path (`churchDinnerDB`) is where guests are stored |
 | `SMTP_HOST/PORT/USER/PASS` | Mail server credentials (Gmail: port 587) |
 | `MAIL_FROM` | The "from" line on ticket emails |
 
@@ -50,7 +50,7 @@ Sign in with the password from `.env.local` (`ADMIN_PASSWORD` — change it!).
 ## Deploying
 
 The guest list lives in MongoDB Atlas, so the app is stateless and deploys
-anywhere — **Vercel** is the easiest (import the repo, paste the `.env.local`
+anywhere. **Vercel** is the easiest (import the repo, paste the `.env.local`
 variables into Project Settings → Environment Variables, deploy). Remember to
 set `APP_URL` to the deployed domain. The scanner needs the site on **HTTPS**
 for camera access, which Vercel provides automatically.

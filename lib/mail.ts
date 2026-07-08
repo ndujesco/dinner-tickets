@@ -9,11 +9,11 @@ async function transporter() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
     throw new Error(
-      "Email is not configured yet — set SMTP_HOST, SMTP_USER and SMTP_PASS in .env.local"
+      "Email is not configured yet. Set SMTP_HOST, SMTP_USER and SMTP_PASS in .env.local"
     );
   }
   const port = Number(SMTP_PORT || 587);
-  // Connect via IPv4 — some networks resolve Gmail to unreachable IPv6 addresses
+  // Connect via IPv4 because some networks resolve Gmail to unreachable IPv6 addresses
   const { address } = await dns.lookup(SMTP_HOST, { family: 4 });
   return nodemailer.createTransport({
     host: address,
@@ -39,7 +39,7 @@ function emailHtml(guest: Guest): string {
           <tr><td style="padding:20px 40px 0;text-align:center;">
             <p style="margin:0;font-size:17px;line-height:1.6;color:#4A4038;">
               Dear ${guest.name},<br/><br/>
-              Thank you — your payment has been received and your seat at the dinner is confirmed.
+              Thank you! Your payment has been received and your seat at the dinner is confirmed.
               Your personal ticket is below. Please have it ready on your phone at the entrance,
               where it will be scanned before you&rsquo;re admitted.
             </p>
@@ -73,7 +73,7 @@ export async function sendTicketEmail(guest: Guest): Promise<void> {
   await transport.sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
     to: guest.email,
-    subject: `Your ticket — ${eventName()}`,
+    subject: `Your ticket for ${eventName()}`,
     html: emailHtml(guest),
     attachments: [
       { filename: "dinner-ticket.png", content: png, cid: "ticket" },

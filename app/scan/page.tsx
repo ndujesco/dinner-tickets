@@ -127,7 +127,7 @@ export default function ScanPage() {
           <p className="mt-4 text-sm text-ivory/80">{cameraError}</p>
         )}
         <p className="mt-3 text-center text-sm text-ivory/60">
-          Point the camera at the guest’s QR code — it checks them in
+          Point the camera at the guest’s QR code and it checks them in
           automatically.
         </p>
 

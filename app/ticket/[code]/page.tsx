@@ -28,7 +28,7 @@ export default async function TicketPage({
           <p className="text-xs tracking-[0.35em] text-brass">YOUR TICKET</p>
           <h1 className="mt-2 font-display text-3xl">{eventName()}</h1>
           <p className="mt-1 text-sm text-ivory/70">
-            Show this at the entrance — it will be scanned once, and it admits
+            Show this at the entrance. It will be scanned once, and it admits
             one person.
           </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}

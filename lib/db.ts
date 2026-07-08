@@ -114,7 +114,7 @@ export async function updateGuest(
   const set: Partial<GuestDoc> = {};
   if (fields.name !== undefined) set.name = fields.name;
   if (fields.email !== undefined && fields.email !== guest.email) {
-    // A changed address hasn't received anything yet — reset the sent flag.
+    // A changed address hasn't received anything yet, so reset the sent flag.
     set.email = fields.email;
     set.emailSent = false;
     set.emailError = null;
