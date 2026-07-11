@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EVENT } from "@/lib/event";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,7 +39,7 @@ export default function LoginPage() {
           GUEST LIST
         </p>
         <h1 className="mt-3 text-center font-display text-3xl">
-          {process.env.NEXT_PUBLIC_EVENT_NAME || "Church Dinner"}
+          {EVENT.name}
         </h1>
         <label className="mt-8 block text-sm font-medium text-soft">
           Team password

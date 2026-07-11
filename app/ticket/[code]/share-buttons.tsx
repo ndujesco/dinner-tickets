@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-
-const EVENT = process.env.NEXT_PUBLIC_EVENT_NAME || "Church Dinner";
+import { EVENT } from "@/lib/event";
 
 export default function ShareButtons({ code }: { code: string }) {
   const [note, setNote] = useState("");
@@ -23,7 +22,7 @@ export default function ShareButtons({ code }: { code: string }) {
       const blob = await res.blob();
       const file = new File([blob], "dinner-ticket.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `${EVENT} ticket` });
+        await navigator.share({ files: [file], title: `${EVENT.name} ticket` });
         return;
       }
       const url = URL.createObjectURL(blob);

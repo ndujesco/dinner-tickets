@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Karla } from "next/font/google";
+import { EVENT } from "@/lib/event";
 import "./globals.css";
 
 const display = Cormorant_Garamond({
@@ -16,7 +17,7 @@ const body = Karla({
 });
 
 export const metadata: Metadata = {
-  title: process.env.EVENT_NAME || "Church Dinner",
+  title: EVENT.name,
   description: "Guest list, tickets and check-in",
 };
 

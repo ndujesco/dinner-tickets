@@ -4,9 +4,7 @@ import sharp from "sharp";
 import * as fontkit from "fontkit";
 import type { Font } from "fontkit";
 
-export function eventName(): string {
-  return process.env.EVENT_NAME || "Church Dinner";
-}
+import { EVENT } from "./event";
 
 export function appUrl(): string {
   return (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -70,8 +68,8 @@ function textPath(
 
 const W = 720;
 const H = 1000;
-const QR_SIZE = 396;
-const QR_TOP = 236;
+const QR_SIZE = 380;
+const QR_TOP = 248;
 
 /**
  * Renders the guest's ticket as a "place card" PNG: event name, QR code,
@@ -80,7 +78,9 @@ const QR_TOP = 236;
 export async function ticketImage(guest: {
   name: string;
   code: string;
+  type?: "individual" | "table";
 }): Promise<Buffer> {
+  const isTable = guest.type === "table";
   const qr = await QRCode.toBuffer(ticketUrl(guest.code), {
     width: QR_SIZE,
     margin: 2,
@@ -90,8 +90,8 @@ export async function ticketImage(guest: {
 
   const { serif, serifItalic, mono } = loadFonts();
   const nameSize =
-    guest.name.length > 26 ? 34 : guest.name.length > 18 ? 42 : 50;
-  const nameY = QR_TOP + QR_SIZE + 96;
+    guest.name.length > 26 ? 32 : guest.name.length > 18 ? 40 : 46;
+  const nameY = QR_TOP + QR_SIZE + 88;
 
   const svg = `
   <svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
@@ -99,18 +99,22 @@ export async function ticketImage(guest: {
     <rect x="26" y="26" width="${W - 52}" height="${H - 52}" fill="none" stroke="#A8781F" stroke-width="2"/>
     <rect x="38" y="38" width="${W - 76}" height="${H - 76}" fill="none" stroke="#A8781F" stroke-width="0.8"/>
 
-    ${textPath(serif, eventName(), W / 2, 122, 48, "#2B2118", 1)}
-    ${textPath(mono, "ADMIT ONE", W / 2, 168, 17, "#A8781F", 6)}
+    ${textPath(serif, EVENT.name, W / 2, 114, 46, "#2B2118", 1)}
+    ${textPath(serifItalic, EVENT.theme, W / 2, 152, 21, "#8A7B6C")}
+    ${textPath(mono, isTable ? "TABLE FOR SIX" : "ADMIT ONE", W / 2, 194, 16, isTable ? "#7A2733" : "#A8781F", 6)}
 
-    <line x1="200" y1="200" x2="${W - 200}" y2="200" stroke="#A8781F" stroke-width="1"/>
+    <line x1="200" y1="216" x2="${W - 200}" y2="216" stroke="#A8781F" stroke-width="1"/>
 
     <rect x="${(W - QR_SIZE) / 2 - 14}" y="${QR_TOP - 14}" width="${QR_SIZE + 28}" height="${QR_SIZE + 28}" fill="#FFFDF8" stroke="#D9CCB4" stroke-width="1"/>
 
     ${textPath(serifItalic, guest.name, W / 2, nameY, nameSize, "#2B2118")}
-    ${textPath(mono, "THIS TICKET ADMITS ONE PERSON", W / 2, nameY + 42, 15, "#8A7B6C", 3)}
+    ${textPath(mono, isTable ? "THIS TICKET ADMITS A TABLE OF SIX" : "THIS TICKET ADMITS ONE PERSON", W / 2, nameY + 38, 14, "#8A7B6C", 3)}
 
-    <line x1="200" y1="${H - 116}" x2="${W - 200}" y2="${H - 116}" stroke="#A8781F" stroke-width="1"/>
-    ${textPath(mono, guest.code, W / 2, H - 72, 19, "#8A7B6C", 5)}
+    ${textPath(mono, EVENT.date.toUpperCase(), W / 2, nameY + 86, 15, "#A8781F", 2)}
+    ${textPath(mono, `${EVENT.dress.toUpperCase()} · ${EVENT.arrival.toUpperCase()}`, W / 2, nameY + 112, 12, "#8A7B6C", 1)}
+
+    <line x1="200" y1="${H - 108}" x2="${W - 200}" y2="${H - 108}" stroke="#A8781F" stroke-width="1"/>
+    ${textPath(mono, guest.code, W / 2, H - 66, 19, "#8A7B6C", 5)}
   </svg>`;
 
   return sharp(Buffer.from(svg))

@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { EVENT } from "@/lib/event";
 
 type Result = {
   status: "ok" | "already" | "not_found";
-  guest?: { name: string; checkedInAt: string | null };
+  guest?: {
+    name: string;
+    checkedInAt: string | null;
+    type?: "individual" | "table";
+  };
 };
 
 const RESULT_MS = 2400;
@@ -38,10 +43,13 @@ export default function ScanPage() {
       if (navigator.vibrate) {
         navigator.vibrate(data.status === "ok" ? 80 : [80, 60, 80]);
       }
+      // tables stay on screen longer so the steward can hand out the 6 tags
+      const ms =
+        data.status === "ok" && data.guest?.type === "table" ? 4500 : RESULT_MS;
       setTimeout(() => {
         setResult(null);
         busyRef.current = false;
-      }, RESULT_MS);
+      }, ms);
     } catch {
       busyRef.current = false;
     }
@@ -86,17 +94,20 @@ export default function ScanPage() {
           bg: "bg-leaf",
           big: "✓ Welcome in",
           detail: result.guest?.name ?? "",
+          table: result.guest?.type === "table",
         }
       : result.status === "already"
         ? {
             bg: "bg-brass",
             big: "Already checked in",
             detail: `${result.guest?.name ?? ""} · ${result.guest?.checkedInAt?.slice(11, 16) ?? ""}`,
+            table: false,
           }
         : {
             bg: "bg-ember",
             big: "✕ Not on the list",
             detail: "This ticket is not valid for this event",
+            table: false,
           });
 
   return (
@@ -105,7 +116,7 @@ export default function ScanPage() {
         <div>
           <p className="text-[10px] tracking-[0.35em] text-brass">DOOR CHECK-IN</p>
           <h1 className="font-display text-xl">
-            {process.env.NEXT_PUBLIC_EVENT_NAME || "Church Dinner"}
+            {EVENT.name}
           </h1>
         </div>
         <div className="flex items-center gap-3">
@@ -165,6 +176,16 @@ export default function ScanPage() {
           <p className="font-display text-3xl text-white/95 italic">
             {overlay.detail}
           </p>
+          {overlay.table && (
+            <div className="mt-2 rounded-md bg-white px-6 py-4 shadow-lg">
+              <p className="text-3xl font-bold tracking-wide text-wine">
+                TABLE FOR 6
+              </p>
+              <p className="mt-1 text-lg font-medium text-ink">
+                Give the table holder 6 hand tags
+              </p>
+            </div>
+          )}
         </div>
       )}
     </main>

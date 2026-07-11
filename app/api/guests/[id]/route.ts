@@ -11,7 +11,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Guest not found" }, { status: 404 });
   }
   const body = await req.json().catch(() => ({}));
-  const fields: { name?: string; email?: string } = {};
+  const fields: { name?: string; email?: string; type?: "individual" | "table" } = {};
+
+  if (body.type !== undefined) {
+    fields.type = body.type === "table" ? "table" : "individual";
+  }
 
   if (body.name !== undefined) {
     const name = String(body.name).trim();

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getGuestByCode } from "@/lib/db";
-import { appUrl, eventName } from "@/lib/ticket";
+import { EVENT } from "@/lib/event";
+import { appUrl } from "@/lib/ticket";
 import ShareButtons from "./share-buttons";
 
 type Props = { params: Promise<{ code: string }> };
@@ -8,11 +9,14 @@ type Props = { params: Promise<{ code: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const code = (await params).code.toUpperCase();
   const guest = await getGuestByCode(code);
-  const event = eventName();
+  const event = EVENT.name;
   if (!guest) return { title: `${event} ticket` };
 
   const title = `${event}: ticket for ${guest.name}`;
-  const description = "Show this QR code at the entrance. It admits one person.";
+  const description =
+    guest.type === "table"
+      ? "Show this QR code at the entrance. It admits a table of six."
+      : "Show this QR code at the entrance. It admits one person.";
   const image = `${appUrl()}/api/ticket/${code}/image`;
   return {
     title,
@@ -46,10 +50,13 @@ export default async function TicketPage({ params }: Props) {
       ) : (
         <div className="w-full max-w-sm text-center">
           <p className="text-xs tracking-[0.35em] text-brass">YOUR TICKET</p>
-          <h1 className="mt-2 font-display text-3xl">{eventName()}</h1>
-          <p className="mt-1 text-sm text-ivory/70">
-            Show this at the entrance. It will be scanned once, and it admits
-            one person.
+          <h1 className="mt-2 font-display text-3xl">{EVENT.name}</h1>
+          <p className="font-display text-lg text-ivory/80 italic">{EVENT.theme}</p>
+          <p className="mt-1 text-xs tracking-[0.2em] text-brass uppercase">{EVENT.date}</p>
+          <p className="mt-2 text-sm text-ivory/70">
+            {guest.type === "table"
+              ? "Show this at the entrance. It will be scanned once, and your table receives six hand tags for entry."
+              : "Show this at the entrance. It will be scanned once, and it admits one person."}
           </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

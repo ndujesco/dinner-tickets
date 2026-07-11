@@ -1,12 +1,17 @@
-# Church Dinner tickets & check-in
+# Starlight Dinner ’26 tickets & check-in
 
-A small app for the church dinner. Payments happen outside the app; once the
+A small app for the Starlight Dinner ’26 (Saturday, 14th November 2026). Payments happen outside the app; once the
 team confirms someone has paid (e.g. on WhatsApp), they add the person here.
 Each guest gets a personal QR ticket that admits **one person, scanned once**.
 
 ## What it does
 
-- **Add a paid guest**: name + email. Invalid or duplicate emails are rejected.
+- **Add a paid guest**: name + email, as an Individual ticket or a discounted
+  **Table for 6**. Invalid or duplicate emails are rejected.
+- **Table for 6**: one buyer, one QR code in their name. The ticket and email
+  clearly say "table for six". At the door the scanner shows a big TABLE FOR 6
+  banner telling the steward to hand the buyer 6 hand tags; the rest of the
+  table enters by showing a hand tag, no QR needed.
 - **Send email / Send again**: emails the guest a place-card ticket (QR code
   with their name on it). The button label follows the `emailSent` flag, and
   failures (e.g. a bad address) are shown on the row so you can edit and resend.
@@ -31,14 +36,18 @@ Sign in with the password from `.env.local` (`ADMIN_PASSWORD`, change it!).
 
 ## Configuration (`.env.local`)
 
+Only secrets and deploy-specific values live in `.env.local`:
+
 | Variable | What it is |
 | --- | --- |
 | `ADMIN_PASSWORD` | Shared password for the team dashboard |
-| `EVENT_NAME` / `NEXT_PUBLIC_EVENT_NAME` | Event name shown on tickets, emails and pages (keep both the same) |
 | `APP_URL` | Public URL of the deployed app, used inside QR codes and email links. **Must be set to the real domain before sending tickets.** |
 | `MONGODB_URI` | MongoDB Atlas connection string; the database name in the URI path (`churchDinnerDB`) is where guests are stored |
 | `SMTP_HOST/PORT/USER/PASS` | Mail server credentials (Gmail: port 587) |
 | `MAIL_FROM` | The "from" line on ticket emails |
+
+Event details (name, theme, date, dress code, arrival time) are plain
+constants in `lib/event.ts`; edit that file to change any wording.
 
 ### Sending email with Gmail
 

@@ -3,20 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EVENT } from "@/lib/event";
 
 type Guest = {
   id: string;
   name: string;
   email: string;
   code: string;
+  type: "individual" | "table";
   emailSent: boolean;
   emailError: string | null;
   checkedIn: boolean;
   checkedInAt: string | null;
   createdAt: string;
 };
-
-const EVENT = process.env.NEXT_PUBLIC_EVENT_NAME || "Church Dinner";
 
 const AVATAR_TONES = [
   "bg-wine/10 text-wine",
@@ -38,6 +38,29 @@ function initials(name: string) {
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
+}
+
+function TypeToggle({
+  value,
+  onChange,
+}: {
+  value: "individual" | "table";
+  onChange: (v: "individual" | "table") => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-xs border border-line bg-ivory/60 p-1">
+      {(["individual", "table"] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          onClick={() => onChange(t)}
+          className={`btn min-h-10 ${value === t ? "bg-ink text-ivory" : "text-soft hover:text-ink"}`}
+        >
+          {t === "individual" ? "Individual" : "Table for 6"}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -63,6 +86,7 @@ export default function Dashboard() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [ticketType, setTicketType] = useState<"individual" | "table">("individual");
   const [addError, setAddError] = useState("");
   const [adding, setAdding] = useState(false);
 
@@ -72,6 +96,7 @@ export default function Dashboard() {
   const [editing, setEditing] = useState<Guest | null>(null);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
+  const [editType, setEditType] = useState<"individual" | "table">("individual");
   const [editError, setEditError] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -110,12 +135,13 @@ export default function Dashboard() {
     const res = await fetch("/api/guests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email }),
+      body: JSON.stringify({ name, email, type: ticketType }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setName("");
       setEmail("");
+      setTicketType("individual");
       showToast("ok", `${data.guest.name} added. Now send their ticket.`);
       await refresh();
     } else {
@@ -147,6 +173,7 @@ export default function Dashboard() {
     setEditing(guest);
     setEditName(guest.name);
     setEditEmail(guest.email);
+    setEditType(guest.type);
     setEditError("");
   }
 
@@ -158,7 +185,7 @@ export default function Dashboard() {
     const res = await fetch(`/api/guests/${editing.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: editName, email: editEmail }),
+      body: JSON.stringify({ name: editName, email: editEmail, type: editType }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
@@ -201,7 +228,7 @@ export default function Dashboard() {
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] tracking-[0.35em] text-brass">GUEST LIST</p>
-          <h1 className="mt-0.5 truncate font-display text-3xl sm:text-4xl">{EVENT}</h1>
+          <h1 className="mt-0.5 truncate font-display text-3xl sm:text-4xl">{EVENT.name}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Link href="/scan" className="btn-wine hidden px-4 py-2 sm:inline-flex">
@@ -217,7 +244,7 @@ export default function Dashboard() {
         {(
           [
             ["On the list", all.length],
-            ["Emailed", all.filter((g) => g.emailSent).length],
+            ["Seats", all.reduce((s, g) => s + (g.type === "table" ? 6 : 1), 0)],
             ["Checked in", checkedIn.length],
           ] as const
         ).map(([label, n]) => (
@@ -233,11 +260,14 @@ export default function Dashboard() {
         <p className="mt-0.5 text-sm text-faint">
           Once payment is confirmed, add them here, then send their ticket.
         </p>
-        <form onSubmit={addGuest} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <div className="mt-3 sm:max-w-xs">
+          <TypeToggle value={ticketType} onChange={setTicketType} />
+        </div>
+        <form onSubmit={addGuest} className="mt-2 flex flex-col gap-2 sm:flex-row">
           <input
             type="text"
             className="field min-h-11 sm:flex-1"
-            placeholder="Full name"
+            placeholder={ticketType === "table" ? "Table holder's full name" : "Full name"}
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoComplete="off"
@@ -321,6 +351,9 @@ export default function Dashboard() {
                           {g.email || "No email address yet"}
                         </span>
                         <span className="mt-1 flex flex-wrap gap-1.5">
+                          {g.type === "table" && (
+                            <span className="chip bg-wine/10 text-wine">Table for 6</span>
+                          )}
                           {g.checkedIn ? (
                             <span className="chip bg-leaf/10 text-leaf">
                               ✓ In · {g.checkedInAt?.slice(11, 16)}
@@ -391,6 +424,9 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5 px-5 pb-3">
+              {selected.type === "table" && (
+                <span className="chip bg-wine/10 text-wine">Table for 6</span>
+              )}
               {selected.checkedIn ? (
                 <span className="chip bg-leaf/10 text-leaf">
                   ✓ Checked in at {selected.checkedInAt?.slice(11, 16)}
@@ -484,7 +520,10 @@ export default function Dashboard() {
             className="sheet-in w-full max-w-md rounded-t-2xl border border-line bg-card p-5 pb-[max(env(safe-area-inset-bottom),20px)] sm:rounded-lg sm:p-6"
           >
             <h2 className="font-display text-2xl">Edit guest</h2>
-            <label className="mt-4 block text-sm font-medium text-soft">
+            <div className="mt-4">
+              <TypeToggle value={editType} onChange={setEditType} />
+            </div>
+            <label className="mt-3 block text-sm font-medium text-soft">
               Name
               <input
                 type="text"

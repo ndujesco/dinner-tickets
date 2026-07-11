@@ -1,11 +1,14 @@
 import { Collection, MongoClient, ObjectId, WithId } from "mongodb";
 import crypto from "crypto";
 
+export type TicketType = "individual" | "table";
+
 export type Guest = {
   id: string;
   name: string;
   email: string;
   code: string;
+  type: TicketType;
   emailSent: boolean;
   emailError: string | null;
   checkedIn: boolean;
@@ -13,7 +16,9 @@ export type Guest = {
   createdAt: string;
 };
 
-type GuestDoc = Omit<Guest, "id">;
+// `type` is optional in storage: guests saved before ticket types existed
+// don't have it and count as individual tickets
+type GuestDoc = Omit<Guest, "id" | "type"> & { type?: TicketType };
 
 declare global {
   // eslint-disable-next-line no-var
@@ -57,7 +62,7 @@ function now(): string {
 
 function toGuest(doc: WithId<GuestDoc>): Guest {
   const { _id, ...rest } = doc;
-  return { id: _id.toHexString(), ...rest };
+  return { id: _id.toHexString(), ...rest, type: rest.type ?? "individual" };
 }
 
 // Unambiguous alphabet: no 0/O, 1/I/L.
@@ -95,11 +100,16 @@ export async function getGuestByEmail(email: string): Promise<Guest | null> {
   return doc && toGuest(doc);
 }
 
-export async function addGuest(name: string, email: string): Promise<Guest> {
+export async function addGuest(
+  name: string,
+  email: string,
+  type: TicketType
+): Promise<Guest> {
   const col = await guests();
   const doc: GuestDoc = {
     name,
     email,
+    type,
     code: newCode(),
     emailSent: false,
     emailError: null,
@@ -113,12 +123,13 @@ export async function addGuest(name: string, email: string): Promise<Guest> {
 
 export async function updateGuest(
   id: string,
-  fields: { name?: string; email?: string }
+  fields: { name?: string; email?: string; type?: TicketType }
 ): Promise<Guest | null> {
   const guest = await getGuest(id);
   if (!guest) return null;
   const set: Partial<GuestDoc> = {};
   if (fields.name !== undefined) set.name = fields.name;
+  if (fields.type !== undefined) set.type = fields.type;
   if (fields.email !== undefined && fields.email !== guest.email) {
     // A changed address hasn't received anything yet, so reset the sent flag.
     set.email = fields.email;
