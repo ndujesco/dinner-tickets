@@ -6,8 +6,17 @@ Each guest gets a personal QR ticket that admits **one person, scanned once**.
 
 ## What it does
 
-- **Add a paid guest**: name + email, as an Individual ticket or a discounted
-  **Table for 6**. Invalid or duplicate emails are rejected.
+- **Add a paid guest**: name + email, as Individual tickets (any quantity,
+  1 to 10) or a discounted **Table for 6**. A buyer can come back later and
+  buy more tickets with the same email; the new tickets join their group.
+- **Multiple tickets**: buying 3 tickets creates 3 separate QR codes named
+  "Peter", "Peter (guest 2)", "Peter (guest 3)". One email to the buyer
+  carries all of them, each with its own link to forward to each friend.
+  Names can be edited to the real attendees later.
+- **Activity notifications**: every action (tickets added or increased,
+  emails sent or failed, edits, removals, every check-in including blocked
+  duplicate scans and unknown codes) is emailed in detail to the organiser
+  address set in `lib/event.ts` (`ACTIVITY_EMAIL`), with running totals.
 - **Table for 6**: one buyer, one QR code in their name. The ticket and email
   clearly say "table for six". At the door the scanner shows a big TABLE FOR 6
   banner telling the steward to hand the buyer 6 hand tags; the rest of the

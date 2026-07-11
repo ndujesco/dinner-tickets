@@ -11,6 +11,7 @@ type Guest = {
   email: string;
   code: string;
   type: "individual" | "table";
+  purchaseId: string;
   emailSent: boolean;
   emailError: string | null;
   checkedIn: boolean;
@@ -87,6 +88,7 @@ export default function Dashboard() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [ticketType, setTicketType] = useState<"individual" | "table">("individual");
+  const [qty, setQty] = useState(1);
   const [addError, setAddError] = useState("");
   const [adding, setAdding] = useState(false);
 
@@ -135,14 +137,21 @@ export default function Dashboard() {
     const res = await fetch("/api/guests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, type: ticketType }),
+      body: JSON.stringify({ name, email, type: ticketType, qty }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setName("");
       setEmail("");
       setTicketType("individual");
-      showToast("ok", `${data.guest.name} added. Now send their ticket.`);
+      setQty(1);
+      const created: Guest[] = data.guests ?? [];
+      showToast(
+        "ok",
+        created.length > 1
+          ? `${created.length} tickets added for ${created[0]?.name}. Now send them.`
+          : `${created[0]?.name} added. Now send their ticket.`
+      );
       await refresh();
     } else {
       setAddError(data.error ?? "Could not add this person");
@@ -160,7 +169,13 @@ export default function Dashboard() {
     const res = await fetch(`/api/guests/${guest.id}/send-email`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      showToast("ok", `Ticket emailed to ${guest.email}`);
+      const n = (guests ?? []).filter((x) => x.purchaseId === guest.purchaseId).length;
+      showToast(
+        "ok",
+        n > 1
+          ? `One email with all ${n} tickets sent to ${guest.email}`
+          : `Ticket emailed to ${guest.email}`
+      );
     } else {
       showToast("err", data.error ?? "Could not send the email");
     }
@@ -215,6 +230,10 @@ export default function Dashboard() {
   const checkedIn = all
     .filter((g) => g.checkedIn)
     .sort((a, b) => (b.checkedInAt ?? "").localeCompare(a.checkedInAt ?? ""));
+  const purchaseSize = new Map<string, number>();
+  for (const g of all) {
+    purchaseSize.set(g.purchaseId, (purchaseSize.get(g.purchaseId) ?? 0) + 1);
+  }
   const q = query.trim().toLowerCase();
   const source = tab === "list" ? all : checkedIn;
   const shown = q
@@ -260,8 +279,34 @@ export default function Dashboard() {
         <p className="mt-0.5 text-sm text-faint">
           Once payment is confirmed, add them here, then send their ticket.
         </p>
-        <div className="mt-3 sm:max-w-xs">
-          <TypeToggle value={ticketType} onChange={setTicketType} />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="w-full sm:w-72">
+            <TypeToggle value={ticketType} onChange={setTicketType} />
+          </div>
+          {ticketType === "individual" && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-soft">Tickets</span>
+              <div className="flex items-center rounded-xs border border-line bg-ivory/60 p-1">
+                <button
+                  type="button"
+                  onClick={() => setQty((n) => Math.max(1, n - 1))}
+                  className="btn min-h-10 w-10 text-lg"
+                  aria-label="One ticket less"
+                >
+                  −
+                </button>
+                <span className="w-8 text-center font-display text-xl">{qty}</span>
+                <button
+                  type="button"
+                  onClick={() => setQty((n) => Math.min(10, n + 1))}
+                  className="btn min-h-10 w-10 text-lg"
+                  aria-label="One ticket more"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          )}
         </div>
         <form onSubmit={addGuest} className="mt-2 flex flex-col gap-2 sm:flex-row">
           <input
@@ -354,6 +399,11 @@ export default function Dashboard() {
                           {g.type === "table" && (
                             <span className="chip bg-wine/10 text-wine">Table for 6</span>
                           )}
+                          {(purchaseSize.get(g.purchaseId) ?? 1) > 1 && (
+                            <span className="chip bg-ink/10 text-ink">
+                              Group of {purchaseSize.get(g.purchaseId)}
+                            </span>
+                          )}
                           {g.checkedIn ? (
                             <span className="chip bg-leaf/10 text-leaf">
                               ✓ In · {g.checkedInAt?.slice(11, 16)}
@@ -427,6 +477,11 @@ export default function Dashboard() {
               {selected.type === "table" && (
                 <span className="chip bg-wine/10 text-wine">Table for 6</span>
               )}
+              {(purchaseSize.get(selected.purchaseId) ?? 1) > 1 && (
+                <span className="chip bg-ink/10 text-ink">
+                  Bought together: {purchaseSize.get(selected.purchaseId)} tickets
+                </span>
+              )}
               {selected.checkedIn ? (
                 <span className="chip bg-leaf/10 text-leaf">
                   ✓ Checked in at {selected.checkedInAt?.slice(11, 16)}
@@ -459,9 +514,11 @@ export default function Dashboard() {
                   <span className="w-6 text-center" aria-hidden>✉️</span>
                   {sendingId === selected.id
                     ? "Sending…"
-                    : selected.emailSent
-                      ? "Send ticket again"
-                      : "Send ticket by email"}
+                    : (purchaseSize.get(selected.purchaseId) ?? 1) > 1
+                      ? `Email all ${purchaseSize.get(selected.purchaseId)} tickets${selected.emailSent ? " again" : ""}`
+                      : selected.emailSent
+                        ? "Send ticket again"
+                        : "Send ticket by email"}
                 </button>
               )}
               <button

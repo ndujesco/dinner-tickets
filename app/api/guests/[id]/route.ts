@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { deleteGuest, getGuest, getGuestByEmail, updateGuest } from "@/lib/db";
+import { after } from "next/server";
+import { deleteGuest, getGuest, updateGuest } from "@/lib/db";
 import { EMAIL_RE } from "@/lib/mail";
+import { describeGuest, notifyActivity, type ActivityRow } from "@/lib/notify";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
-  const existing = await getGuest(id);
-  if (!existing) {
+  const before = await getGuest(id);
+  if (!before) {
     return NextResponse.json({ error: "Guest not found" }, { status: 404 });
   }
   const body = await req.json().catch(() => ({}));
@@ -16,7 +18,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (body.type !== undefined) {
     fields.type = body.type === "table" ? "table" : "individual";
   }
-
   if (body.name !== undefined) {
     const name = String(body.name).trim();
     if (!name) {
@@ -26,30 +27,57 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
   if (body.email !== undefined) {
     const email = String(body.email).trim().toLowerCase();
-    if (email) {
-      if (!EMAIL_RE.test(email)) {
-        return NextResponse.json(
-          { error: `"${email}" is not a valid email address` },
-          { status: 400 }
-        );
-      }
-      const other = await getGuestByEmail(email);
-      if (other && other.id !== id) {
-        return NextResponse.json(
-          { error: `${other.name} is already on the list with this email` },
-          { status: 409 }
-        );
-      }
+    if (email && !EMAIL_RE.test(email)) {
+      return NextResponse.json(
+        { error: `"${email}" is not a valid email address` },
+        { status: 400 }
+      );
     }
     fields.email = email;
   }
-  return NextResponse.json({ guest: await updateGuest(id, fields) });
+
+  const updated = await updateGuest(id, fields);
+
+  if (updated) {
+    const changes: ActivityRow[] = [];
+    if (before.name !== updated.name) {
+      changes.push(["Name", `${before.name} changed to ${updated.name}`]);
+    }
+    if (before.email !== updated.email) {
+      changes.push([
+        "Email",
+        `${before.email || "(none)"} changed to ${updated.email || "(none)"}`,
+      ]);
+    }
+    if (before.type !== updated.type) {
+      const label = (t: string) => (t === "table" ? "Table for 6" : "Individual");
+      changes.push(["Ticket type", `${label(before.type)} changed to ${label(updated.type)}`]);
+    }
+    if (changes.length > 0) {
+      after(() =>
+        notifyActivity(
+          `Guest edited: ${updated.name}`,
+          "A guest's details were changed",
+          [...changes, ...describeGuest(updated)]
+        )
+      );
+    }
+  }
+  return NextResponse.json({ guest: updated });
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
   const { id } = await params;
-  if (!(await deleteGuest(id))) {
+  const guest = await getGuest(id);
+  if (!guest || !(await deleteGuest(id))) {
     return NextResponse.json({ error: "Guest not found" }, { status: 404 });
   }
+  after(() =>
+    notifyActivity(
+      `Ticket removed: ${guest.name}`,
+      "A ticket was removed from the list and its QR code no longer works",
+      describeGuest(guest)
+    )
+  );
   return NextResponse.json({ ok: true });
 }

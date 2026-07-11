@@ -9,6 +9,7 @@ export type Guest = {
   email: string;
   code: string;
   type: TicketType;
+  purchaseId: string;
   emailSent: boolean;
   emailError: string | null;
   checkedIn: boolean;
@@ -16,9 +17,12 @@ export type Guest = {
   createdAt: string;
 };
 
-// `type` is optional in storage: guests saved before ticket types existed
-// don't have it and count as individual tickets
-type GuestDoc = Omit<Guest, "id" | "type"> & { type?: TicketType };
+// `type` and `purchaseId` are optional in storage: guests saved before these
+// features existed count as individual tickets in their own purchase
+type GuestDoc = Omit<Guest, "id" | "type" | "purchaseId"> & {
+  type?: TicketType;
+  purchaseId?: string;
+};
 
 declare global {
   // eslint-disable-next-line no-var
@@ -31,17 +35,14 @@ function clientPromise(): Promise<MongoClient> {
     if (!uri) throw new Error("MONGODB_URI is not set in .env.local");
     global.__dinnerMongo = new MongoClient(uri).connect().then(async (client) => {
       const col = client.db().collection("guests");
-      // replace the old full unique email index with a partial one,
-      // so any number of guests can be saved without an email
+      // emails are no longer unique: one buyer can purchase several
+      // tickets and can come back later to buy more with the same email
       await col.dropIndex("email_1").catch(() => {});
+      await col.dropIndex("email_unique_when_set").catch(() => {});
       await col.createIndexes([
         { key: { code: 1 }, unique: true },
-        {
-          key: { email: 1 },
-          unique: true,
-          name: "email_unique_when_set",
-          partialFilterExpression: { email: { $exists: true, $gt: "" } },
-        },
+        { key: { email: 1 } },
+        { key: { purchaseId: 1 } },
       ]);
       return client;
     });
@@ -62,7 +63,13 @@ function now(): string {
 
 function toGuest(doc: WithId<GuestDoc>): Guest {
   const { _id, ...rest } = doc;
-  return { id: _id.toHexString(), ...rest, type: rest.type ?? "individual" };
+  const id = _id.toHexString();
+  return {
+    id,
+    ...rest,
+    type: rest.type ?? "individual",
+    purchaseId: rest.purchaseId ?? id,
+  };
 }
 
 // Unambiguous alphabet: no 0/O, 1/I/L.
@@ -100,25 +107,71 @@ export async function getGuestByEmail(email: string): Promise<Guest | null> {
   return doc && toGuest(doc);
 }
 
-export async function addGuest(
+export async function getGuestsByPurchase(purchaseId: string): Promise<Guest[]> {
+  const col = await guests();
+  const byField = await col.find({ purchaseId }).sort({ _id: 1 }).toArray();
+  if (byField.length > 0) return byField.map(toGuest);
+  // older single tickets have no purchaseId field; their own id is the purchase
+  if (ObjectId.isValid(purchaseId)) {
+    const doc = await col.findOne({
+      _id: new ObjectId(purchaseId),
+      purchaseId: { $exists: false },
+    });
+    if (doc) return [toGuest(doc)];
+  }
+  return [];
+}
+
+export async function countTicketsByEmail(email: string): Promise<number> {
+  if (!email) return 0;
+  const col = await guests();
+  return col.countDocuments({ email });
+}
+
+/**
+ * Creates `qty` tickets in one purchase. If the buyer already has tickets
+ * under this email, the new ones join that existing purchase so a single
+ * email can carry all of their tickets.
+ */
+export async function addGuests(
   name: string,
   email: string,
-  type: TicketType
-): Promise<Guest> {
+  type: TicketType,
+  qty: number
+): Promise<Guest[]> {
   const col = await guests();
-  const doc: GuestDoc = {
-    name,
-    email,
-    type,
-    code: newCode(),
-    emailSent: false,
-    emailError: null,
-    checkedIn: false,
-    checkedInAt: null,
-    createdAt: now(),
-  };
-  const { insertedId } = await col.insertOne(doc);
-  return toGuest({ ...doc, _id: insertedId });
+
+  let purchaseId: string = crypto.randomUUID();
+  let existingCount = 0;
+  if (email) {
+    const existing = await col.find({ email }).sort({ _id: 1 }).toArray();
+    if (existing.length > 0) {
+      existingCount = existing.length;
+      const first = toGuest(existing[0]);
+      purchaseId = first.purchaseId;
+      // older docs may miss the field; stamp the group so it stays together
+      await col.updateMany({ email }, { $set: { purchaseId } });
+    }
+  }
+
+  const docs: GuestDoc[] = [];
+  for (let i = 0; i < qty; i++) {
+    const n = existingCount + i + 1;
+    docs.push({
+      name: existingCount + i === 0 ? name : `${name} (guest ${n})`,
+      email,
+      type,
+      purchaseId,
+      code: newCode(),
+      emailSent: false,
+      emailError: null,
+      checkedIn: false,
+      checkedInAt: null,
+      createdAt: now(),
+    });
+  }
+  const { insertedIds } = await col.insertMany(docs);
+  return docs.map((doc, i) => toGuest({ ...doc, _id: insertedIds[i] }));
 }
 
 export async function updateGuest(
@@ -131,10 +184,12 @@ export async function updateGuest(
   if (fields.name !== undefined) set.name = fields.name;
   if (fields.type !== undefined) set.type = fields.type;
   if (fields.email !== undefined && fields.email !== guest.email) {
-    // A changed address hasn't received anything yet, so reset the sent flag.
+    // A changed address hasn't received anything yet, so reset the sent
+    // flag; a new address also means a new buyer, so leave the old purchase.
     set.email = fields.email;
     set.emailSent = false;
     set.emailError = null;
+    set.purchaseId = crypto.randomUUID();
   }
   const col = await guests();
   const doc = await col.findOneAndUpdate(

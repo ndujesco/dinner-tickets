@@ -6,7 +6,7 @@ import { ticketImage, ticketUrl } from "./ticket";
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-async function transporter() {
+export async function mailTransporter() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
     throw new Error(
@@ -25,16 +25,23 @@ async function transporter() {
   });
 }
 
-function emailHtml(guest: Guest): string {
+function emailHtml(tickets: Guest[]): string {
   const event = EVENT.name;
-  const isTable = guest.type === "table";
+  const buyer = tickets[0];
+  const isTable = buyer.type === "table";
+  const many = tickets.length > 1;
   const confirmLine = isTable
     ? "Thank you! Your payment has been received and your <strong>table for six</strong> at the dinner is confirmed."
-    : "Thank you! Your payment has been received and your seat at the dinner is confirmed.";
+    : many
+      ? `Thank you! Your payment has been received and your <strong>${tickets.length} tickets</strong> for the dinner are confirmed.`
+      : "Thank you! Your payment has been received and your seat at the dinner is confirmed.";
   const admitLine = isTable
     ? `This ticket covers a <strong style="color:#7A2733;">table of six</strong> and is scanned once, by you.
        At the entrance you&rsquo;ll receive six hand tags for your table; your guests enter by showing theirs.`
-    : `This ticket admits <strong style="color:#7A2733;">one person only</strong> and can be scanned once.`;
+    : many
+      ? `Each ticket admits <strong style="color:#7A2733;">one person only</strong> and can be scanned once.
+         Forward each guest their own ticket link so they arrive with their own QR code.`
+      : `This ticket admits <strong style="color:#7A2733;">one person only</strong> and can be scanned once.`;
   const detailRow = (label: string, value: string) => `
             <tr>
               <td style="padding:7px 14px 7px 0;font-family:Menlo,Consolas,monospace;font-size:11px;letter-spacing:2px;color:#A8781F;white-space:nowrap;vertical-align:top;">${label}</td>
@@ -53,10 +60,11 @@ function emailHtml(guest: Guest): string {
           </td></tr>
           <tr><td style="padding:20px 40px 0;text-align:center;">
             <p style="margin:0;font-size:17px;line-height:1.6;color:#4A4038;">
-              Dear ${guest.name},<br/><br/>
+              Dear ${buyer.name},<br/><br/>
               ${confirmLine}
-              Your personal ticket is below. Please have it ready on your phone at the entrance,
-              where it will be scanned before you&rsquo;re admitted.
+              ${many ? "Your tickets are below." : "Your personal ticket is below."}
+              Please have ${many ? "them" : "it"} ready on your phone at the entrance,
+              where ${many ? "each will" : "it will"} be scanned before admission.
             </p>
           </td></tr>
           <tr><td style="padding:24px 40px 0;">
@@ -66,14 +74,21 @@ function emailHtml(guest: Guest): string {
               ${detailRow("ARRIVAL", EVENT.arrival)}
             </table>
           </td></tr>
-          <tr><td style="padding:28px 40px;text-align:center;">
-            <img src="cid:ticket" alt="Your dinner ticket QR code" width="360" style="width:360px;max-width:100%;border:1px solid #E4D9C3;"/>
-          </td></tr>
-          <tr><td style="padding:0 40px 8px;text-align:center;">
+          ${tickets
+            .map(
+              (t, i) => `
+          <tr><td style="padding:${i === 0 ? 28 : 12}px 40px 0;text-align:center;">
+            ${many ? `<p style="margin:0 0 8px;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:3px;color:#A8781F;">TICKET ${i + 1} OF ${tickets.length} &middot; ${t.name.toUpperCase()}</p>` : ""}
+            <img src="cid:ticket${i}" alt="Dinner ticket QR code for ${t.name}" width="360" style="width:360px;max-width:100%;border:1px solid #E4D9C3;"/>
+            <p style="margin:8px 0 0;font-size:13px;color:#8A7B6C;">
+              Ticket link: <a href="${ticketUrl(t.code)}" style="color:#7A2733;">${ticketUrl(t.code)}</a>
+            </p>
+          </td></tr>`
+            )
+            .join("")}
+          <tr><td style="padding:20px 40px 8px;text-align:center;">
             <p style="margin:0;font-size:14px;line-height:1.6;color:#8A7B6C;">
               ${admitLine}
-              If the image doesn&rsquo;t load, you can open your ticket here:<br/>
-              <a href="${ticketUrl(guest.code)}" style="color:#7A2733;">${ticketUrl(guest.code)}</a>
             </p>
           </td></tr>
           <tr><td style="padding:28px 40px 36px;text-align:center;">
@@ -86,24 +101,32 @@ function emailHtml(guest: Guest): string {
   </div>`;
 }
 
-export async function sendTicketEmail(guest: Guest): Promise<void> {
-  if (!guest.email) {
+/** Sends one email to the buyer containing every ticket in the group. */
+export async function sendTicketEmail(tickets: Guest[]): Promise<void> {
+  const buyer = tickets[0];
+  if (!buyer.email) {
     throw new Error(
-      `${guest.name} has no email address yet. Edit the guest and add one first.`
+      `${buyer.name} has no email address yet. Edit the guest and add one first.`
     );
   }
-  if (!EMAIL_RE.test(guest.email)) {
-    throw new Error(`"${guest.email}" doesn't look like a valid email address`);
+  if (!EMAIL_RE.test(buyer.email)) {
+    throw new Error(`"${buyer.email}" doesn't look like a valid email address`);
   }
-  const png = await ticketImage(guest);
-  const transport = await transporter();
+  const images = await Promise.all(tickets.map((t) => ticketImage(t)));
+  const transport = await mailTransporter();
   await transport.sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
-    to: guest.email,
-    subject: `Your ticket for ${EVENT.name}`,
-    html: emailHtml(guest),
-    attachments: [
-      { filename: "dinner-ticket.png", content: png, cid: "ticket" },
-    ],
+    to: buyer.email,
+    subject:
+      tickets.length > 1
+        ? `Your ${tickets.length} tickets for ${EVENT.name}`
+        : `Your ticket for ${EVENT.name}`,
+    html: emailHtml(tickets),
+    attachments: images.map((content, i) => ({
+      filename:
+        tickets.length > 1 ? `dinner-ticket-${i + 1}.png` : "dinner-ticket.png",
+      content,
+      cid: `ticket${i}`,
+    })),
   });
 }
