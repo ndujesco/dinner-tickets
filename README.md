@@ -24,6 +24,10 @@ Each guest gets a personal QR ticket that admits **one person, scanned once**.
 - **Send email / Send again**: emails the guest a place-card ticket (QR code
   with their name on it). The button label follows the `emailSent` flag, and
   failures (e.g. a bad address) are shown on the row so you can edit and resend.
+- **Remind everyone**: one button emails every buyer on the list a clean
+  reminder with the dinner details and links to their tickets (one email
+  per buyer, however many tickets they hold; guests without an email are
+  skipped). The organiser gets a summary notification afterwards.
 - **Copy ticket link**: copies the guest's ticket URL to paste anywhere
   (WhatsApp, SMS). Guests can also copy the link or save their ticket image
   from their own ticket page. Email is optional; guests without one show a

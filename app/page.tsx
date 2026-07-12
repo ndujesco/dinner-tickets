@@ -102,6 +102,7 @@ export default function Dashboard() {
   const [editError, setEditError] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
+  const [reminding, setReminding] = useState(false);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -219,6 +220,36 @@ export default function Dashboard() {
     await fetch(`/api/guests/${guest.id}`, { method: "DELETE" });
     showToast("ok", `${guest.name} removed from the list`);
     refresh();
+  }
+
+  async function sendReminders() {
+    const emails = new Set((guests ?? []).filter((g) => g.email).map((g) => g.email));
+    if (emails.size === 0) {
+      showToast("err", "No guest on the list has an email address yet");
+      return;
+    }
+    if (
+      !confirm(
+        `Send a reminder email to all ${emails.size} ${emails.size === 1 ? "buyer" : "buyers"} on the list?`
+      )
+    )
+      return;
+    setReminding(true);
+    const res = await fetch("/api/remind", { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      showToast(
+        data.failed?.length
+          ? "err"
+          : "ok",
+        data.failed?.length
+          ? `Reminder sent to ${data.sent}; failed for ${data.failed.join(", ")}`
+          : `Reminder sent to ${data.sent} ${data.sent === 1 ? "buyer" : "buyers"}`
+      );
+    } else {
+      showToast("err", data.error ?? "Could not send the reminders");
+    }
+    setReminding(false);
   }
 
   async function signOut() {
@@ -352,13 +383,23 @@ export default function Dashboard() {
               Checked in ({checkedIn.length})
             </button>
           </div>
-          <input
-            type="text"
-            className="field min-h-11 sm:max-w-56"
-            placeholder="Search name or email"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:justify-end">
+            <input
+              type="text"
+              className="field min-h-11 sm:max-w-56"
+              placeholder="Search name or email"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button
+              onClick={sendReminders}
+              disabled={reminding}
+              className="btn-quiet min-h-11"
+              title="Emails every buyer on the list a reminder with the dinner details and their ticket links"
+            >
+              {reminding ? "Sending reminders…" : "✦ Remind everyone"}
+            </button>
+          </div>
         </div>
 
         <div className="mt-3 overflow-hidden border border-line bg-card">
