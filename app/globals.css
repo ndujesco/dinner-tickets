@@ -43,6 +43,26 @@ body {
   }
 }
 
+/* tiny scattered stars for the dark guest-facing pages */
+.starfield {
+  background-color: var(--color-night);
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 22%, rgba(247, 242, 233, 0.9) 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 14%, rgba(247, 242, 233, 0.7) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 64% 38%, rgba(168, 120, 31, 0.9) 50%, transparent 51%),
+    radial-gradient(1px 1px at 32% 58%, rgba(247, 242, 233, 0.55) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 88% 66%, rgba(247, 242, 233, 0.8) 50%, transparent 51%),
+    radial-gradient(1px 1px at 8% 82%, rgba(168, 120, 31, 0.7) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 52% 88%, rgba(247, 242, 233, 0.6) 50%, transparent 51%),
+    radial-gradient(1px 1px at 42% 8%, rgba(247, 242, 233, 0.75) 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 94% 42%, rgba(247, 242, 233, 0.5) 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 44%, rgba(168, 120, 31, 0.55) 50%, transparent 51%);
+}
+
+.brass-edge {
+  border-top: 4px solid var(--color-brass);
+}
+
 @keyframes sheet-in {
   from {
     transform: translateY(24px);

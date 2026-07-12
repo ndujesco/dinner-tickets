@@ -111,10 +111,10 @@ export default function ScanPage() {
           });
 
   return (
-    <main className="flex min-h-dvh flex-1 flex-col bg-night text-ivory">
+    <main className="starfield flex min-h-dvh flex-1 flex-col text-ivory">
       <header className="flex items-center justify-between px-4 py-3">
         <div>
-          <p className="text-[10px] tracking-[0.35em] text-brass">DOOR CHECK-IN</p>
+          <p className="text-[10px] tracking-[0.35em] text-brass">✦ DOOR CHECK-IN</p>
           <h1 className="font-display text-xl">
             {EVENT.name}
           </h1>

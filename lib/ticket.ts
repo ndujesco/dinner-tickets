@@ -66,6 +66,12 @@ function textPath(
   return parts.join("");
 }
 
+/** A four point sparkle (✦) drawn with concave curves. */
+function sparkle(cx: number, cy: number, r: number, fill: string): string {
+  const k = r * 0.18;
+  return `<path d="M ${cx} ${cy - r} Q ${cx + k} ${cy - k} ${cx + r} ${cy} Q ${cx + k} ${cy + k} ${cx} ${cy + r} Q ${cx - k} ${cy + k} ${cx - r} ${cy} Q ${cx - k} ${cy - k} ${cx} ${cy - r} Z" fill="${fill}"/>`;
+}
+
 const W = 720;
 const H = 1000;
 const QR_SIZE = 380;
@@ -104,6 +110,8 @@ export async function ticketImage(guest: {
     ${textPath(mono, isTable ? "TABLE FOR SIX" : "ADMIT ONE", W / 2, 194, 16, isTable ? "#7A2733" : "#A8781F", 6)}
 
     <line x1="200" y1="216" x2="${W - 200}" y2="216" stroke="#A8781F" stroke-width="1"/>
+    ${sparkle(178, 216, 9, "#A8781F")}
+    ${sparkle(W - 178, 216, 9, "#A8781F")}
 
     <rect x="${(W - QR_SIZE) / 2 - 14}" y="${QR_TOP - 14}" width="${QR_SIZE + 28}" height="${QR_SIZE + 28}" fill="#FFFDF8" stroke="#D9CCB4" stroke-width="1"/>
 
@@ -114,6 +122,8 @@ export async function ticketImage(guest: {
     ${textPath(mono, `${EVENT.dress.toUpperCase()} · ${EVENT.arrival.toUpperCase()}`, W / 2, nameY + 112, 12, "#8A7B6C", 1)}
 
     <line x1="200" y1="${H - 108}" x2="${W - 200}" y2="${H - 108}" stroke="#A8781F" stroke-width="1"/>
+    ${sparkle(178, H - 108, 9, "#A8781F")}
+    ${sparkle(W - 178, H - 108, 9, "#A8781F")}
     ${textPath(mono, guest.code, W / 2, H - 66, 19, "#8A7B6C", 5)}
   </svg>`;
 

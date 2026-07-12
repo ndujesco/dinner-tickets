@@ -25,7 +25,7 @@ export async function mailTransporter() {
   });
 }
 
-function emailHtml(tickets: Guest[]): string {
+export function emailHtml(tickets: Guest[]): string {
   const event = EVENT.name;
   const buyer = tickets[0];
   const isTable = buyer.type === "table";
@@ -44,57 +44,63 @@ function emailHtml(tickets: Guest[]): string {
       : `This ticket admits <strong style="color:#7A2733;">one person only</strong> and can be scanned once.`;
   const detailRow = (label: string, value: string) => `
             <tr>
-              <td style="padding:7px 14px 7px 0;font-family:Menlo,Consolas,monospace;font-size:11px;letter-spacing:2px;color:#A8781F;white-space:nowrap;vertical-align:top;">${label}</td>
-              <td style="padding:7px 0;font-size:15px;color:#2B2118;">${value}</td>
+              <td style="padding:10px 16px 10px 0;font-family:Menlo,Consolas,monospace;font-size:11px;letter-spacing:2px;color:#A8781F;white-space:nowrap;vertical-align:middle;">${label}</td>
+              <td style="padding:10px 0;font-size:15px;color:#2B2118;text-align:right;">${value}</td>
             </tr>`;
   return `
   <div style="margin:0;padding:32px 16px;background:#F7F2E9;font-family:Georgia,'Times New Roman',serif;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr><td align="center">
         <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#FFFDF8;border:1px solid #E4D9C3;">
-          <tr><td style="height:6px;background:#A8781F;font-size:0;line-height:0;">&nbsp;</td></tr>
-          <tr><td style="padding:40px 40px 8px;text-align:center;">
-            <p style="margin:0;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:5px;color:#A8781F;">${isTable ? "TABLE FOR SIX CONFIRMED" : "YOU&rsquo;RE CONFIRMED"}</p>
-            <h1 style="margin:14px 0 0;font-size:32px;font-weight:normal;color:#2B2118;">${event}</h1>
-            <p style="margin:6px 0 0;font-size:17px;font-style:italic;color:#8A7B6C;">${EVENT.theme}</p>
+
+          <tr><td bgcolor="#1C1410" style="background:#1C1410;padding:44px 40px 40px;text-align:center;">
+            <p style="margin:0;font-size:16px;color:#C9A24B;letter-spacing:8px;">&#10022;</p>
+            <p style="margin:16px 0 0;font-family:Menlo,Consolas,monospace;font-size:11px;letter-spacing:5px;color:#C9A24B;">${isTable ? "TABLE FOR SIX CONFIRMED" : "YOU&rsquo;RE CONFIRMED"}</p>
+            <h1 style="margin:14px 0 0;font-size:34px;font-weight:normal;color:#F7F2E9;">${event}</h1>
+            <p style="margin:8px 0 0;font-size:16px;font-style:italic;color:#F7F2E9;opacity:0.75;">${EVENT.theme}</p>
           </td></tr>
-          <tr><td style="padding:20px 40px 0;text-align:center;">
-            <p style="margin:0;font-size:17px;line-height:1.6;color:#4A4038;">
+          <tr><td style="height:3px;background:#A8781F;font-size:0;line-height:0;">&nbsp;</td></tr>
+
+          <tr><td style="padding:36px 44px 0;text-align:center;">
+            <p style="margin:0;font-size:16px;line-height:1.7;color:#4A4038;">
               Dear ${buyer.name},<br/><br/>
               ${confirmLine}
               ${many ? "Your tickets are below." : "Your personal ticket is below."}
-              Please have ${many ? "them" : "it"} ready on your phone at the entrance,
-              where ${many ? "each will" : "it will"} be scanned before admission.
+              Please have ${many ? "them" : "it"} ready on your phone at the entrance.
             </p>
           </td></tr>
-          <tr><td style="padding:24px 40px 0;">
-            <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-top:1px solid #E4D9C3;border-bottom:1px solid #E4D9C3;padding:0;">
+
+          <tr><td style="padding:28px 44px 0;">
+            <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-top:1px solid #E4D9C3;border-bottom:1px solid #E4D9C3;">
               ${detailRow("DATE", EVENT.date)}
               ${detailRow("DRESS CODE", EVENT.dress)}
               ${detailRow("ARRIVAL", EVENT.arrival)}
             </table>
           </td></tr>
+
           ${tickets
             .map(
               (t, i) => `
-          <tr><td style="padding:${i === 0 ? 28 : 12}px 40px 0;text-align:center;">
-            ${many ? `<p style="margin:0 0 8px;font-family:Menlo,Consolas,monospace;font-size:12px;letter-spacing:3px;color:#A8781F;">TICKET ${i + 1} OF ${tickets.length} &middot; ${t.name.toUpperCase()}</p>` : ""}
-            <img src="cid:ticket${i}" alt="Dinner ticket QR code for ${t.name}" width="360" style="width:360px;max-width:100%;border:1px solid #E4D9C3;"/>
-            <p style="margin:8px 0 0;font-size:13px;color:#8A7B6C;">
-              Ticket link: <a href="${ticketUrl(t.code)}" style="color:#7A2733;">${ticketUrl(t.code)}</a>
+          <tr><td style="padding:${i === 0 ? 32 : 16}px 44px 0;text-align:center;">
+            ${many ? `<p style="margin:0 0 10px;font-family:Menlo,Consolas,monospace;font-size:11px;letter-spacing:3px;color:#A8781F;">TICKET ${i + 1} OF ${tickets.length} &middot; ${t.name.toUpperCase()}</p>` : ""}
+            <img src="cid:ticket${i}" alt="Dinner ticket QR code for ${t.name}" width="340" style="width:340px;max-width:100%;border:1px solid #E4D9C3;"/>
+            <p style="margin:10px 0 0;font-size:13px;color:#8A7B6C;">
+              <a href="${ticketUrl(t.code)}" style="color:#7A2733;">Open this ticket in your browser</a>
             </p>
           </td></tr>`
             )
             .join("")}
-          <tr><td style="padding:20px 40px 8px;text-align:center;">
-            <p style="margin:0;font-size:14px;line-height:1.6;color:#8A7B6C;">
+
+          <tr><td style="padding:24px 44px 40px;text-align:center;">
+            <p style="margin:0;font-size:13px;line-height:1.7;color:#8A7B6C;">
               ${admitLine}
             </p>
           </td></tr>
-          <tr><td style="padding:28px 40px 36px;text-align:center;">
-            <p style="margin:0;font-size:15px;color:#4A4038;">We look forward to having you at the table.</p>
+
+          <tr><td bgcolor="#1C1410" style="background:#1C1410;padding:22px 40px;text-align:center;">
+            <p style="margin:0;font-size:13px;font-style:italic;color:#F7F2E9;opacity:0.85;">We look forward to having you at the table.</p>
+            <p style="margin:8px 0 0;font-family:Menlo,Consolas,monospace;font-size:10px;letter-spacing:3px;color:#C9A24B;">${event.toUpperCase()} &middot; ${EVENT.date.toUpperCase()}</p>
           </td></tr>
-          <tr><td style="height:6px;background:#A8781F;font-size:0;line-height:0;">&nbsp;</td></tr>
         </table>
       </td></tr>
     </table>

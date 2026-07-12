@@ -35,7 +35,7 @@ export default async function TicketPage({ params }: Props) {
   const guest = await getGuestByCode(code);
 
   return (
-    <main className="flex min-h-dvh flex-1 flex-col items-center justify-center bg-night px-4 py-10 text-ivory">
+    <main className="starfield flex min-h-dvh flex-1 flex-col items-center justify-center px-4 py-10 text-ivory">
       {!guest ? (
         <div className="max-w-sm text-center">
           <p className="text-xs tracking-[0.35em] text-brass">TICKET</p>
@@ -49,7 +49,7 @@ export default async function TicketPage({ params }: Props) {
         </div>
       ) : (
         <div className="w-full max-w-sm text-center">
-          <p className="text-xs tracking-[0.35em] text-brass">YOUR TICKET</p>
+          <p className="text-xs tracking-[0.35em] text-brass">✦ YOUR TICKET ✦</p>
           <h1 className="mt-2 font-display text-3xl">{EVENT.name}</h1>
           <p className="font-display text-lg text-ivory/80 italic">{EVENT.theme}</p>
           <p className="mt-1 text-xs tracking-[0.2em] text-brass uppercase">{EVENT.date}</p>

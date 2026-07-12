@@ -33,14 +33,17 @@ export default function LoginPage() {
     <main className="flex flex-1 items-center justify-center p-6">
       <form
         onSubmit={submit}
-        className="w-full max-w-sm border border-line bg-card p-8 shadow-sm"
+        className="brass-edge w-full max-w-sm border border-line bg-card p-8 shadow-lg shadow-ink/10"
       >
         <p className="text-center text-xs tracking-[0.35em] text-brass">
-          GUEST LIST
+          ✦ GUEST LIST ✦
         </p>
         <h1 className="mt-3 text-center font-display text-3xl">
           {EVENT.name}
         </h1>
+        <p className="mt-1 text-center font-display text-base text-faint italic">
+          {EVENT.theme}
+        </p>
         <label className="mt-8 block text-sm font-medium text-soft">
           Team password
           <input

@@ -246,8 +246,11 @@ export default function Dashboard() {
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 sm:px-6 sm:pb-10">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] tracking-[0.35em] text-brass">GUEST LIST</p>
+          <p className="text-[11px] tracking-[0.35em] text-brass">✦ GUEST LIST</p>
           <h1 className="mt-0.5 truncate font-display text-3xl sm:text-4xl">{EVENT.name}</h1>
+          <p className="truncate font-display text-sm text-faint italic sm:text-base">
+            {EVENT.theme} · {EVENT.date}
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Link href="/scan" className="btn-wine hidden px-4 py-2 sm:inline-flex">
@@ -259,7 +262,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <section className="mt-5 grid grid-cols-3 divide-x divide-line border border-line bg-card">
+      <section className="brass-edge mt-5 grid grid-cols-3 divide-x divide-line border border-line bg-card">
         {(
           [
             ["On the list", all.length],
