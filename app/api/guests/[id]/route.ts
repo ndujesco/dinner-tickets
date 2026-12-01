@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { after } from "next/server";
 import { deleteGuest, getGuest, updateGuest } from "@/lib/db";
 import { EMAIL_RE } from "@/lib/mail";
+import { isTicketType, TICKET_TYPES, type TicketType } from "@/lib/event";
 import { describeGuest, notifyActivity, type ActivityRow } from "@/lib/notify";
 
 type Params = { params: Promise<{ id: string }> };
@@ -13,10 +14,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Guest not found" }, { status: 404 });
   }
   const body = await req.json().catch(() => ({}));
-  const fields: { name?: string; email?: string; type?: "individual" | "table" } = {};
+  const fields: { name?: string; email?: string; type?: TicketType } = {};
 
   if (body.type !== undefined) {
-    fields.type = body.type === "table" ? "table" : "individual";
+    if (!isTicketType(body.type)) {
+      return NextResponse.json({ error: "Choose a valid pass" }, { status: 400 });
+    }
+    fields.type = body.type;
   }
   if (body.name !== undefined) {
     const name = String(body.name).trim();
@@ -50,7 +54,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       ]);
     }
     if (before.type !== updated.type) {
-      const label = (t: string) => (t === "table" ? "Table for 6" : "Individual");
+      const label = (t: TicketType) => TICKET_TYPES[t].label;
       changes.push(["Ticket type", `${label(before.type)} changed to ${label(updated.type)}`]);
     }
     if (changes.length > 0) {

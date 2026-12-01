@@ -1,18 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ivory: #f7f2e9;
-  --color-card: #fffdf8;
-  --color-ink: #2b2118;
-  --color-soft: #4a4038;
-  --color-faint: #8a7b6c;
-  --color-line: #e4d9c3;
-  --color-brass: #a8781f;
-  --color-wine: #7a2733;
-  --color-wine-deep: #5c1c26;
-  --color-leaf: #3e6b4f;
+  --color-ivory: #fcf6e9;
+  --color-card: #fffdf7;
+  --color-ink: #25301e;
+  --color-soft: #464b3e;
+  --color-faint: #707365;
+  --color-line: #e2d9bf;
+  --color-brass: #9c6d23;
+  --color-gold: #d9b764;
+  --color-wine: #970d18;
+  --color-wine-deep: #740812;
+  --color-leaf: #214b1e;
   --color-ember: #a63a2b;
-  --color-night: #1c1410;
+  --color-night: #300507;
 
   --font-display: var(--font-display), Georgia, serif;
   --font-body: var(--font-body), system-ui, sans-serif;
@@ -43,7 +44,7 @@ body {
   }
 }
 
-/* tiny scattered stars for the dark guest-facing pages */
+/* Crimson, evergreen and gold from the December Unscripted flyer. */
 .starfield {
   background-color: var(--color-night);
   background-image:
@@ -56,7 +57,10 @@ body {
     radial-gradient(1.2px 1.2px at 52% 88%, rgba(247, 242, 233, 0.6) 50%, transparent 51%),
     radial-gradient(1px 1px at 42% 8%, rgba(247, 242, 233, 0.75) 50%, transparent 51%),
     radial-gradient(1.3px 1.3px at 94% 42%, rgba(247, 242, 233, 0.5) 50%, transparent 51%),
-    radial-gradient(1px 1px at 22% 44%, rgba(168, 120, 31, 0.55) 50%, transparent 51%);
+    radial-gradient(1px 1px at 22% 44%, rgba(168, 120, 31, 0.55) 50%, transparent 51%),
+    radial-gradient(ellipse at 0% 0%, #214b1e 0%, transparent 30%),
+    radial-gradient(ellipse at 100% 100%, #214b1e 0%, transparent 28%),
+    radial-gradient(ellipse at 50% 20%, #a30a15 0%, #61060c 58%, #300507 100%);
 }
 
 .brass-edge {
@@ -79,11 +83,11 @@ body {
 
 @keyframes toast-in {
   from {
-    transform: translate(-50%, 8px);
+    transform: translateY(8px);
     opacity: 0;
   }
   to {
-    transform: translate(-50%, 0);
+    transform: translateY(0);
     opacity: 1;
   }
 }

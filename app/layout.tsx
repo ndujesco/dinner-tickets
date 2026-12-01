@@ -18,7 +18,7 @@ const body = Karla({
 
 export const metadata: Metadata = {
   title: EVENT.name,
-  description: "Guest list, tickets and check-in",
+  description: EVENT.description,
 };
 
 export default function RootLayout({

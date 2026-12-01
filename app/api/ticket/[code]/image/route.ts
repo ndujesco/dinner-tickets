@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getGuestByCode } from "@/lib/db";
 import { ticketImage } from "@/lib/ticket";
+import { EVENT } from "@/lib/event";
 
 type Params = { params: Promise<{ code: string }> };
 
@@ -14,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   return new NextResponse(new Uint8Array(png), {
     headers: {
       "Content-Type": "image/png",
-      "Content-Disposition": `inline; filename="dinner-ticket-${code}.png"`,
+      "Content-Disposition": `inline; filename="${EVENT.id}-ticket-${code}.png"`,
       "Cache-Control": "private, max-age=60",
     },
   });

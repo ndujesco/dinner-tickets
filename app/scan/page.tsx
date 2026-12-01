@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { EVENT } from "@/lib/event";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { EVENT, TICKET_TYPES, type TicketType } from "@/lib/event";
 
 type Result = {
   status: "ok" | "already" | "not_found";
   guest?: {
     name: string;
     checkedInAt: string | null;
-    type?: "individual" | "table";
+    type: TicketType;
   };
 };
 
@@ -23,7 +23,7 @@ export default function ScanPage() {
   const busyRef = useRef(false);
   const lastRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
 
-  async function verify(raw: string) {
+  const verify = useCallback(async (raw: string) => {
     // Ignore re-reads of the same code while it's still on screen.
     const now = Date.now();
     if (busyRef.current) return;
@@ -43,20 +43,14 @@ export default function ScanPage() {
       if (navigator.vibrate) {
         navigator.vibrate(data.status === "ok" ? 80 : [80, 60, 80]);
       }
-      // tables stay on screen longer so the steward can hand out the 6 tags
-      const ms =
-        data.status === "ok" && data.guest?.type === "table" ? 4500 : RESULT_MS;
       setTimeout(() => {
         setResult(null);
         busyRef.current = false;
-      }, ms);
+      }, RESULT_MS);
     } catch {
       busyRef.current = false;
     }
-  }
-
-  const verifyRef = useRef(verify);
-  verifyRef.current = verify;
+  }, []);
 
   useEffect(() => {
     let scanner: { stop: () => Promise<void>; clear: () => void } | null = null;
@@ -70,7 +64,7 @@ export default function ScanPage() {
         await s.start(
           { facingMode: "environment" },
           { fps: 12, qrbox: (w, h) => ({ width: Math.min(w, h) * 0.72, height: Math.min(w, h) * 0.72 }) },
-          (text) => verifyRef.current(text),
+          (text) => verify(text),
           () => {}
         );
         scanner = s;
@@ -85,7 +79,7 @@ export default function ScanPage() {
       cancelled = true;
       scanner?.stop().then(() => scanner?.clear()).catch(() => {});
     };
-  }, []);
+  }, [verify]);
 
   const overlay =
     result &&
@@ -94,27 +88,27 @@ export default function ScanPage() {
           bg: "bg-leaf",
           big: "✓ Welcome in",
           detail: result.guest?.name ?? "",
-          table: result.guest?.type === "table",
+          pass: result.guest ? TICKET_TYPES[result.guest.type].label : "",
         }
       : result.status === "already"
         ? {
-            bg: "bg-brass",
+            bg: "bg-gold",
             big: "Already checked in",
             detail: `${result.guest?.name ?? ""} · ${result.guest?.checkedInAt?.slice(11, 16) ?? ""}`,
-            table: false,
+            pass: "",
           }
         : {
             bg: "bg-ember",
             big: "✕ Not on the list",
             detail: "This ticket is not valid for this event",
-            table: false,
+            pass: "",
           });
 
   return (
     <main className="starfield flex min-h-dvh flex-1 flex-col text-ivory">
-      <header className="flex items-center justify-between px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div>
-          <p className="text-[10px] tracking-[0.35em] text-brass">✦ DOOR CHECK-IN</p>
+          <p className="text-[10px] tracking-[0.35em] text-gold">✦ DOOR CHECK-IN</p>
           <h1 className="font-display text-xl">
             {EVENT.name}
           </h1>
@@ -123,7 +117,7 @@ export default function ScanPage() {
           <p className="text-sm text-ivory/70">
             In this session: <span className="font-bold text-ivory">{count}</span>
           </p>
-          <Link href="/" className="btn border border-ivory/30 text-ivory hover:border-brass">
+          <Link href="/" className="btn border border-ivory/30 text-ivory hover:border-gold">
             Guest list
           </Link>
         </div>
@@ -157,9 +151,10 @@ export default function ScanPage() {
             value={manual}
             onChange={(e) => setManual(e.target.value)}
             placeholder="Or type the ticket code (e.g. K7WQ2M9XAB)"
-            className="w-full rounded-xs border border-ivory/30 bg-transparent px-3 py-2 text-sm tracking-widest text-ivory uppercase outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-ivory/40 focus:border-brass"
+            aria-label="Ticket code"
+            className="w-full rounded-xs border border-ivory/30 bg-transparent px-3 py-2 text-sm tracking-widest text-ivory uppercase outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-ivory/40 focus:border-gold"
           />
-          <button className="btn bg-brass text-night hover:bg-brass/80">
+          <button className="btn bg-gold text-night hover:bg-gold/80">
             Check in
           </button>
         </form>
@@ -170,19 +165,19 @@ export default function ScanPage() {
           className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 ${overlay.bg} px-6 text-center`}
           role="status"
         >
-          <p className="text-5xl font-bold text-white drop-shadow-sm">
+          <p className={`text-5xl font-bold drop-shadow-sm ${result?.status === "already" ? "text-night" : "text-white"}`}>
             {overlay.big}
           </p>
-          <p className="font-display text-3xl text-white/95 italic">
+          <p className={`font-display text-3xl italic ${result?.status === "already" ? "text-night" : "text-white/95"}`}>
             {overlay.detail}
           </p>
-          {overlay.table && (
+          {overlay.pass && (
             <div className="mt-2 rounded-md bg-white px-6 py-4 shadow-lg">
               <p className="text-3xl font-bold tracking-wide text-wine">
-                TABLE FOR 6
+                {overlay.pass}
               </p>
               <p className="mt-1 text-lg font-medium text-ink">
-                Give the table holder 6 hand tags
+                Admits one person
               </p>
             </div>
           )}

@@ -19,8 +19,9 @@ export default function ShareButtons({ code }: { code: string }) {
   async function shareImage() {
     try {
       const res = await fetch(`/api/ticket/${code}/image`);
+      if (!res.ok) throw new Error("Ticket image unavailable");
       const blob = await res.blob();
-      const file = new File([blob], "dinner-ticket.png", { type: "image/png" });
+      const file = new File([blob], `${EVENT.id}-ticket.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: `${EVENT.name} ticket` });
         return;
@@ -28,7 +29,7 @@ export default function ShareButtons({ code }: { code: string }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "dinner-ticket.png";
+      a.download = `${EVENT.id}-ticket.png`;
       a.click();
       URL.revokeObjectURL(url);
       setNote("Ticket image saved to your downloads");
@@ -42,13 +43,13 @@ export default function ShareButtons({ code }: { code: string }) {
       <div className="flex justify-center gap-2">
         <button
           onClick={copyLink}
-          className="btn bg-brass px-4 py-2 text-night hover:opacity-90"
+          className="btn bg-gold px-4 py-2 text-night hover:opacity-90"
         >
           Copy ticket link
         </button>
         <button
           onClick={shareImage}
-          className="btn border border-ivory/30 px-4 py-2 text-ivory hover:border-brass"
+          className="btn border border-ivory/30 px-4 py-2 text-ivory hover:border-gold"
         >
           Save / share image
         </button>

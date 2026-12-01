@@ -1,5 +1,5 @@
 import { listGuests, type Guest } from "./db";
-import { ACTIVITY_EMAIL, EVENT } from "./event";
+import { ACTIVITY_EMAILS, EVENT, TICKET_TYPES } from "./event";
 import { mailTransporter } from "./mail";
 
 export type ActivityRow = [label: string, value: string];
@@ -23,7 +23,7 @@ export function describeGuest(g: Guest): ActivityRow[] {
   return [
     ["Name", g.name],
     ["Email", g.email || "(none yet)"],
-    ["Ticket type", g.type === "table" ? "Table for 6" : "Individual"],
+    ["Ticket type", TICKET_TYPES[g.type].label],
     ["Ticket code", g.code],
     ["Ticket email", g.emailSent ? "sent" : g.emailError ? `failed: ${g.emailError}` : "not sent yet"],
     ["Entry", g.checkedIn ? `checked in at ${g.checkedInAt}` : "not arrived"],
@@ -31,7 +31,7 @@ export function describeGuest(g: Guest): ActivityRow[] {
 }
 
 /**
- * Emails the organiser a detailed report of an activity. Never throws:
+ * Emails the organisers a detailed report of an activity. Never throws:
  * a failed notification must not break the action it reports on.
  */
 export async function notifyActivity(
@@ -41,10 +41,9 @@ export async function notifyActivity(
 ): Promise<void> {
   try {
     const all = await listGuests();
-    const seats = all.reduce((s, g) => s + (g.type === "table" ? 6 : 1), 0);
     const totals: ActivityRow[] = [
       ["Tickets on the list", String(all.length)],
-      ["Seats reserved", String(seats)],
+      ["Places reserved", String(all.length)],
       ["Checked in", String(all.filter((g) => g.checkedIn).length)],
     ];
     const when = new Date().toLocaleString("en-GB", {
@@ -84,7 +83,7 @@ export async function notifyActivity(
     const transport = await mailTransporter();
     await transport.sendMail({
       from: process.env.MAIL_FROM || process.env.SMTP_USER,
-      to: ACTIVITY_EMAIL,
+      to: ACTIVITY_EMAILS,
       subject: `[${EVENT.name}] ${subject}`,
       html,
     });

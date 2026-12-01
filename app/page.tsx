@@ -3,21 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EVENT } from "@/lib/event";
-
-type Guest = {
-  id: string;
-  name: string;
-  email: string;
-  code: string;
-  type: "individual" | "table";
-  purchaseId: string;
-  emailSent: boolean;
-  emailError: string | null;
-  checkedIn: boolean;
-  checkedInAt: string | null;
-  createdAt: string;
-};
+import { DEFAULT_TICKET_TYPE, EVENT, formatPrice, TICKET_TYPES, type TicketType } from "@/lib/event";
+import type { Guest } from "@/lib/db";
 
 const AVATAR_TONES = [
   "bg-wine/10 text-wine",
@@ -45,19 +32,21 @@ function TypeToggle({
   value,
   onChange,
 }: {
-  value: "individual" | "table";
-  onChange: (v: "individual" | "table") => void;
+  value: TicketType;
+  onChange: (v: TicketType) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-xs border border-line bg-ivory/60 p-1">
-      {(["individual", "table"] as const).map((t) => (
+    <div className="grid grid-cols-3 gap-1 rounded-xs border border-line bg-ivory/60 p-1" role="group" aria-label="Pass type">
+      {(Object.keys(TICKET_TYPES) as TicketType[]).map((t) => (
         <button
           key={t}
           type="button"
           onClick={() => onChange(t)}
-          className={`btn min-h-10 ${value === t ? "bg-ink text-ivory" : "text-soft hover:text-ink"}`}
+          aria-pressed={value === t}
+          className={`btn min-h-14 flex-col gap-0.5 px-1 ${value === t ? "bg-leaf text-ivory" : "text-soft hover:text-ink"}`}
         >
-          {t === "individual" ? "Individual" : "Table for 6"}
+          <span className="text-xs sm:text-sm">{TICKET_TYPES[t].label}</span>
+          <span className="text-xs opacity-80">{formatPrice(TICKET_TYPES[t].price)}</span>
         </button>
       ))}
     </div>
@@ -87,7 +76,7 @@ export default function Dashboard() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [ticketType, setTicketType] = useState<"individual" | "table">("individual");
+  const [ticketType, setTicketType] = useState<TicketType>(DEFAULT_TICKET_TYPE);
   const [qty, setQty] = useState(1);
   const [addError, setAddError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -98,7 +87,7 @@ export default function Dashboard() {
   const [editing, setEditing] = useState<Guest | null>(null);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
-  const [editType, setEditType] = useState<"individual" | "table">("individual");
+  const [editType, setEditType] = useState<TicketType>(DEFAULT_TICKET_TYPE);
   const [editError, setEditError] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -126,9 +115,12 @@ export default function Dashboard() {
   }, [router]);
 
   useEffect(() => {
-    refresh();
+    const initial = setTimeout(refresh, 0);
     const t = setInterval(refresh, 5000);
-    return () => clearInterval(t);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(t);
+    };
   }, [refresh]);
 
   async function addGuest(e: React.FormEvent) {
@@ -144,7 +136,7 @@ export default function Dashboard() {
     if (res.ok) {
       setName("");
       setEmail("");
-      setTicketType("individual");
+      setTicketType(DEFAULT_TICKET_TYPE);
       setQty(1);
       const created: Guest[] = data.guests ?? [];
       showToast(
@@ -280,7 +272,7 @@ export default function Dashboard() {
           <p className="text-[11px] tracking-[0.35em] text-brass">✦ GUEST LIST</p>
           <h1 className="mt-0.5 truncate font-display text-3xl sm:text-4xl">{EVENT.name}</h1>
           <p className="truncate font-display text-sm text-faint italic sm:text-base">
-            {EVENT.theme} · {EVENT.date}
+            {EVENT.date} · {EVENT.arrival}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -297,7 +289,7 @@ export default function Dashboard() {
         {(
           [
             ["On the list", all.length],
-            ["Seats", all.reduce((s, g) => s + (g.type === "table" ? 6 : 1), 0)],
+            ["Ticket value", formatPrice(all.reduce((s, g) => s + TICKET_TYPES[g.type].price, 0))],
             ["Checked in", checkedIn.length],
           ] as const
         ).map(([label, n]) => (
@@ -314,39 +306,38 @@ export default function Dashboard() {
           Once payment is confirmed, add them here, then send their ticket.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <div className="w-full sm:w-72">
+          <div className="w-full sm:flex-1">
             <TypeToggle value={ticketType} onChange={setTicketType} />
           </div>
-          {ticketType === "individual" && (
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-soft">Tickets</span>
-              <div className="flex items-center rounded-xs border border-line bg-ivory/60 p-1">
-                <button
-                  type="button"
-                  onClick={() => setQty((n) => Math.max(1, n - 1))}
-                  className="btn min-h-10 w-10 text-lg"
-                  aria-label="One ticket less"
-                >
-                  −
-                </button>
-                <span className="w-8 text-center font-display text-xl">{qty}</span>
-                <button
-                  type="button"
-                  onClick={() => setQty((n) => Math.min(10, n + 1))}
-                  className="btn min-h-10 w-10 text-lg"
-                  aria-label="One ticket more"
-                >
-                  +
-                </button>
-              </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-soft">Tickets</span>
+            <div className="flex items-center rounded-xs border border-line bg-ivory/60 p-1">
+              <button
+                type="button"
+                onClick={() => setQty((n) => Math.max(1, n - 1))}
+                className="btn min-h-10 w-10 text-lg"
+                aria-label="One ticket less"
+              >
+                −
+              </button>
+              <span className="w-8 text-center font-display text-xl">{qty}</span>
+              <button
+                type="button"
+                onClick={() => setQty((n) => Math.min(10, n + 1))}
+                className="btn min-h-10 w-10 text-lg"
+                aria-label="One ticket more"
+              >
+                +
+              </button>
             </div>
-          )}
+          </div>
         </div>
         <form onSubmit={addGuest} className="mt-2 flex flex-col gap-2 sm:flex-row">
           <input
             type="text"
             className="field min-h-11 sm:flex-1"
-            placeholder={ticketType === "table" ? "Table holder's full name" : "Full name"}
+            placeholder="Full name"
+            aria-label="Guest full name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoComplete="off"
@@ -356,6 +347,7 @@ export default function Dashboard() {
             type="email"
             className="field min-h-11 sm:flex-1"
             placeholder="Email address (optional)"
+            aria-label="Guest email address (optional)"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="off"
@@ -395,7 +387,7 @@ export default function Dashboard() {
               onClick={sendReminders}
               disabled={reminding}
               className="btn-quiet min-h-11"
-              title="Emails every buyer on the list a reminder with the dinner details and their ticket links"
+              title="Emails every buyer on the list a reminder with the event details and their ticket links"
             >
               {reminding ? "Sending reminders…" : "✦ Remind everyone"}
             </button>
@@ -440,9 +432,7 @@ export default function Dashboard() {
                           {g.email || "No email address yet"}
                         </span>
                         <span className="mt-1 flex flex-wrap gap-1.5">
-                          {g.type === "table" && (
-                            <span className="chip bg-wine/10 text-wine">Table for 6</span>
-                          )}
+                          <span className="chip bg-leaf/10 text-leaf">{TICKET_TYPES[g.type].label}</span>
                           {(purchaseSize.get(g.purchaseId) ?? 1) > 1 && (
                             <span className="chip bg-ink/10 text-ink">
                               Group of {purchaseSize.get(g.purchaseId)}
@@ -518,9 +508,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5 px-5 pb-3">
-              {selected.type === "table" && (
-                <span className="chip bg-wine/10 text-wine">Table for 6</span>
-              )}
+              <span className="chip bg-leaf/10 text-leaf">{TICKET_TYPES[selected.type].label}</span>
               {(purchaseSize.get(selected.purchaseId) ?? 1) > 1 && (
                 <span className="chip bg-ink/10 text-ink">
                   Bought together: {purchaseSize.get(selected.purchaseId)} tickets
@@ -590,7 +578,7 @@ export default function Dashboard() {
                 className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"
               >
                 <span className="w-6 text-center" aria-hidden>✏️</span>
-                Edit name or email
+                Edit guest or pass
               </button>
               <button
                 onClick={() => removeGuest(selected)}
@@ -644,8 +632,8 @@ export default function Dashboard() {
               />
             </label>
             <p className="mt-2 text-xs text-faint">
-              Changing the email resets its status to “not sent”, so you can send the ticket to
-              the corrected address.
+              Changing the email or pass resets its status to “not sent”, so you can
+              send the updated ticket.
             </p>
             {editError && <p className="mt-2 text-sm text-ember">{editError}</p>}
             <div className="mt-5 flex gap-2">

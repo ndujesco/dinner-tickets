@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { after } from "next/server";
 import { checkIn } from "@/lib/db";
 import { describeGuest, notifyActivity } from "@/lib/notify";
+import { TICKET_TYPES } from "@/lib/event";
 
 function extractCode(raw: string): string {
   // The QR encodes the ticket URL; accept a bare code too.
@@ -27,12 +28,9 @@ export async function POST(req: NextRequest) {
   // notify after responding, so the scan stays instant at the door
   after(() => {
     if (result.status === "ok") {
-      const isTable = result.guest.type === "table";
       return notifyActivity(
-        `Checked in: ${result.guest.name}${isTable ? " (table for 6)" : ""}`,
-        isTable
-          ? "A table for 6 arrived; the holder receives 6 hand tags"
-          : "A guest was scanned in at the entrance",
+        `Checked in: ${result.guest.name} (${TICKET_TYPES[result.guest.type].label})`,
+        "A guest was scanned in at the entrance",
         describeGuest(result.guest)
       );
     }

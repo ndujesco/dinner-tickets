@@ -1,7 +1,11 @@
 import { Collection, MongoClient, ObjectId, WithId } from "mongodb";
 import crypto from "crypto";
+import { DEFAULT_TICKET_TYPE, EVENT, type TicketType } from "./event";
 
-export type TicketType = "individual" | "table";
+export type { TicketType } from "./event";
+
+// Give the new event its own list. Existing Starlight records stay in `guests`.
+const GUEST_COLLECTION = `guests_${EVENT.id.replaceAll("-", "_")}`;
 
 export type Guest = {
   id: string;
@@ -17,15 +21,13 @@ export type Guest = {
   createdAt: string;
 };
 
-// `type` and `purchaseId` are optional in storage: guests saved before these
-// features existed count as individual tickets in their own purchase
+// Missing optional fields fall back to the standard pass and a single purchase.
 type GuestDoc = Omit<Guest, "id" | "type" | "purchaseId"> & {
   type?: TicketType;
   purchaseId?: string;
 };
 
 declare global {
-  // eslint-disable-next-line no-var
   var __dinnerMongo: Promise<MongoClient> | undefined;
 }
 
@@ -34,11 +36,9 @@ function clientPromise(): Promise<MongoClient> {
     const uri = process.env.MONGODB_URI;
     if (!uri) throw new Error("MONGODB_URI is not set in .env.local");
     global.__dinnerMongo = new MongoClient(uri).connect().then(async (client) => {
-      const col = client.db().collection("guests");
+      const col = client.db().collection(GUEST_COLLECTION);
       // emails are no longer unique: one buyer can purchase several
       // tickets and can come back later to buy more with the same email
-      await col.dropIndex("email_1").catch(() => {});
-      await col.dropIndex("email_unique_when_set").catch(() => {});
       await col.createIndexes([
         { key: { code: 1 }, unique: true },
         { key: { email: 1 } },
@@ -53,7 +53,7 @@ function clientPromise(): Promise<MongoClient> {
 async function guests(): Promise<Collection<GuestDoc>> {
   const client = await clientPromise();
   // db name comes from the URI path (e.g. .../churchDinnerDB)
-  return client.db().collection<GuestDoc>("guests");
+  return client.db().collection<GuestDoc>(GUEST_COLLECTION);
 }
 
 function now(): string {
@@ -67,7 +67,7 @@ function toGuest(doc: WithId<GuestDoc>): Guest {
   return {
     id,
     ...rest,
-    type: rest.type ?? "individual",
+    type: rest.type ?? DEFAULT_TICKET_TYPE,
     purchaseId: rest.purchaseId ?? id,
   };
 }
@@ -182,7 +182,11 @@ export async function updateGuest(
   if (!guest) return null;
   const set: Partial<GuestDoc> = {};
   if (fields.name !== undefined) set.name = fields.name;
-  if (fields.type !== undefined) set.type = fields.type;
+  if (fields.type !== undefined && fields.type !== guest.type) {
+    set.type = fields.type;
+    set.emailSent = false;
+    set.emailError = null;
+  }
   if (fields.email !== undefined && fields.email !== guest.email) {
     // A changed address hasn't received anything yet, so reset the sent
     // flag; a new address also means a new buyer, so leave the old purchase.
