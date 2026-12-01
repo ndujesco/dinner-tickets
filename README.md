@@ -49,10 +49,18 @@ to reuse the existing process for a new event. The later WhatsApp messages
 supply the new name; the flyer supplies the date, time, venue, three passes,
 prices and Christmas styling.
 
+## Handover and branding
+
+See [HANDOVER.md](HANDOVER.md) for the full architecture, route contracts,
+event-day runbook, domain-change procedure and known limitations.
+Event previews and DU icons are generated in code. Personal ticket pages
+use the event artwork for sharing and carry `noindex` metadata.
+
 ## Running it
 
 ```bash
-npm install
+npm ci
+cp .env.example .env.local  # fill in your own configuration
 npm run dev        # http://localhost:3000
 ```
 
@@ -77,6 +85,8 @@ to both addresses listed above.
 npm run lint
 npm run build
 npm start
+# In another terminal, while the server is running:
+npm run check:branding
 ```
 
 Deploy on the existing host, or import the repository into Vercel and set

@@ -1,80 +1,12 @@
-import path from "path";
 import QRCode from "qrcode";
 import sharp from "sharp";
-import * as fontkit from "fontkit";
-import type { Font } from "fontkit";
 
 import { DEFAULT_TICKET_TYPE, EVENT, formatPrice, TICKET_TYPES, type TicketType } from "./event";
 
-export function appUrl(): string {
-  return (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
-}
+import { loadFonts, sparkle, textPath } from "./artwork";
+import { ticketUrl } from "./urls";
 
-export function ticketUrl(code: string): string {
-  return `${appUrl()}/ticket/${code}`;
-}
-
-/*
- * All text on the ticket is converted to vector paths with bundled fonts,
- * so the image looks the same on every machine. SVG <text> depends on the
- * host's installed fonts and silently drops text on bare servers.
- */
-let fonts: { serif: Font; serifItalic: Font; mono: Font } | null = null;
-
-function loadFonts() {
-  if (!fonts) {
-    const dir = path.join(process.cwd(), "assets", "fonts");
-    const load = (file: string) => fontkit.openSync(path.join(dir, file)) as Font;
-    fonts = {
-      serif: load("CormorantGaramond-SemiBold.ttf"),
-      serifItalic: load("CormorantGaramond-SemiBoldItalic.ttf"),
-      mono: load("SpaceMono-Regular.ttf"),
-    };
-  }
-  return fonts;
-}
-
-function textPath(
-  font: Font,
-  text: string,
-  centerX: number,
-  baselineY: number,
-  size: number,
-  fill: string,
-  letterSpacing = 0,
-  maxWidth = 600
-): string {
-  let scale = size / font.unitsPerEm;
-  const run = font.layout(text);
-  const glyphWidth = run.positions.reduce((sum, p) => sum + p.xAdvance * scale, 0);
-  const spacingWidth = letterSpacing * Math.max(0, run.glyphs.length - 1);
-  const fit = Math.min(1, maxWidth / (glyphWidth + spacingWidth));
-  scale *= fit;
-  letterSpacing *= fit;
-  const width = (glyphWidth + spacingWidth) * fit;
-
-  let x = centerX - width / 2;
-  const parts: string[] = [];
-  run.glyphs.forEach((glyph, i) => {
-    const pos = run.positions[i];
-    const d = glyph.path.toSVG();
-    if (d) {
-      const gx = (x + pos.xOffset * scale).toFixed(2);
-      const gy = (baselineY - pos.yOffset * scale).toFixed(2);
-      parts.push(
-        `<path d="${d}" transform="translate(${gx} ${gy}) scale(${scale.toFixed(6)} ${(-scale).toFixed(6)})" fill="${fill}"/>`
-      );
-    }
-    x += pos.xAdvance * scale + letterSpacing;
-  });
-  return parts.join("");
-}
-
-/** A four point sparkle (✦) drawn with concave curves. */
-function sparkle(cx: number, cy: number, r: number, fill: string): string {
-  const k = r * 0.18;
-  return `<path d="M ${cx} ${cy - r} Q ${cx + k} ${cy - k} ${cx + r} ${cy} Q ${cx + k} ${cy + k} ${cx} ${cy + r} Q ${cx - k} ${cy + k} ${cx - r} ${cy} Q ${cx - k} ${cy - k} ${cx} ${cy - r} Z" fill="${fill}"/>`;
-}
+export { appUrl, ticketUrl } from "./urls";
 
 const W = 720;
 const H = 1040;
@@ -106,13 +38,13 @@ export async function ticketImage(guest: {
   <svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="red" x2="0" y2="1">
-        <stop stop-color="#9B0B15"/><stop offset="1" stop-color="#300507"/>
+        <stop stop-color="#7B1520"/><stop offset="1" stop-color="#3B1018"/>
       </linearGradient>
     </defs>
     <rect width="${W}" height="${H}" fill="url(#red)"/>
-    <path d="M0 0H190L0 190ZM720 0H530L720 190ZM0 1040H180L0 860ZM720 1040H540L720 860Z" fill="#214B1E" opacity="0.8"/>
-    <rect x="26" y="26" width="${W - 52}" height="${H - 52}" fill="none" stroke="#D9B764" stroke-width="2"/>
-    <rect x="36" y="36" width="${W - 72}" height="${H - 72}" fill="none" stroke="#D9B764" stroke-width="0.6"/>
+    <circle cx="720" cy="0" r="200" fill="#24533E" opacity="0.3"/>
+    <circle cx="0" cy="1040" r="170" fill="#24533E" opacity="0.3"/>
+    <rect x="26" y="26" width="${W - 52}" height="${H - 52}" rx="16" fill="none" stroke="#D9B764" stroke-width="1.5"/>
     ${sparkle(80, 144, 16, "#D9B764")}
     ${sparkle(W - 80, 144, 16, "#D9B764")}
     ${textPath(mono, EVENT.church.toUpperCase(), W / 2, 76, 12, "#FCF6E9", 2)}

@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ivory: #fcf6e9;
+  --color-ivory: #faf7f0;
   --color-card: #fffdf7;
   --color-ink: #25301e;
   --color-soft: #464b3e;
   --color-faint: #707365;
-  --color-line: #e2d9bf;
+  --color-line: #e8e2d6;
   --color-brass: #9c6d23;
   --color-gold: #d9b764;
-  --color-wine: #970d18;
-  --color-wine-deep: #740812;
-  --color-leaf: #214b1e;
+  --color-wine: #8b1c2c;
+  --color-wine-deep: #68101d;
+  --color-leaf: #24533e;
   --color-ember: #a63a2b;
   --color-night: #300507;
 
-  --font-display: var(--font-display), Georgia, serif;
-  --font-body: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-body: var(--font-karla), system-ui, sans-serif;
 }
 
 body {
@@ -28,43 +28,75 @@ body {
   .btn,
   .btn-wine,
   .btn-quiet {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xs px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap;
   }
   .btn-wine {
     @apply bg-wine text-ivory hover:bg-wine-deep;
   }
   .btn-quiet {
-    @apply border border-line bg-card text-soft hover:border-brass hover:text-ink;
+    @apply border border-line bg-card text-soft hover:border-brass/50 hover:text-ink;
   }
   .chip {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
   }
   .field {
-    @apply w-full rounded-xs border border-line bg-card px-3 py-2 text-sm text-ink outline-none placeholder:text-faint/70 focus:border-brass;
+    @apply w-full rounded-lg border border-line bg-card px-3.5 py-3 text-sm text-ink outline-none placeholder:text-faint/70 focus:border-brass;
+  }
+  .panel {
+    @apply rounded-2xl border border-line bg-card;
+  }
+  .eyebrow {
+    @apply text-[10px] font-bold tracking-[0.22em] uppercase;
   }
 }
 
-/* Crimson, evergreen and gold from the December Unscripted flyer. */
-.starfield {
-  background-color: var(--color-night);
+/* Restrained Christmas colours; decoration stays behind the content. */
+.event-backdrop {
+  background-color: #50131d;
   background-image:
-    radial-gradient(1.2px 1.2px at 12% 22%, rgba(247, 242, 233, 0.9) 50%, transparent 51%),
-    radial-gradient(1px 1px at 78% 14%, rgba(247, 242, 233, 0.7) 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 64% 38%, rgba(168, 120, 31, 0.9) 50%, transparent 51%),
-    radial-gradient(1px 1px at 32% 58%, rgba(247, 242, 233, 0.55) 50%, transparent 51%),
-    radial-gradient(1.4px 1.4px at 88% 66%, rgba(247, 242, 233, 0.8) 50%, transparent 51%),
-    radial-gradient(1px 1px at 8% 82%, rgba(168, 120, 31, 0.7) 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 52% 88%, rgba(247, 242, 233, 0.6) 50%, transparent 51%),
-    radial-gradient(1px 1px at 42% 8%, rgba(247, 242, 233, 0.75) 50%, transparent 51%),
-    radial-gradient(1.3px 1.3px at 94% 42%, rgba(247, 242, 233, 0.5) 50%, transparent 51%),
-    radial-gradient(1px 1px at 22% 44%, rgba(168, 120, 31, 0.55) 50%, transparent 51%),
-    radial-gradient(ellipse at 0% 0%, #214b1e 0%, transparent 30%),
-    radial-gradient(ellipse at 100% 100%, #214b1e 0%, transparent 28%),
-    radial-gradient(ellipse at 50% 20%, #a30a15 0%, #61060c 58%, #300507 100%);
+    radial-gradient(ellipse at 100% 0%, #34463366, transparent 55%),
+    linear-gradient(140deg, #7b1520, #3b1018);
 }
 
-.brass-edge {
-  border-top: 4px solid var(--color-brass);
+@layer components {
+  .event-mark {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    background: var(--color-wine-deep);
+    color: var(--color-ivory);
+    font-family: var(--font-display);
+    font-size: 25px;
+    letter-spacing: -2px;
+  }
+  .event-mark > span {
+    position: absolute;
+    top: 0;
+    right: 5px;
+    font-size: 11px;
+    color: var(--color-gold);
+  }
+  .event-wordmark > span:first-child {
+    display: block;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.46em;
+    text-transform: uppercase;
+  }
+  .event-wordmark > span:last-child {
+    display: block;
+    margin-top: 4px;
+    font-family: var(--font-display);
+    font-size: clamp(3.2rem, 6.8vw, 5rem);
+    font-weight: 500;
+    line-height: 1;
+  }
 }
 
 @keyframes sheet-in {

@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_TICKET_TYPE, EVENT, formatPrice, TICKET_TYPES, type TicketType } from "@/lib/event";
 import type { Guest } from "@/lib/db";
+import { EventMark } from "@/app/components/brand";
+import { Icon } from "@/app/components/ui-icon";
+import Dialog from "@/app/components/dialog";
 
 const AVATAR_TONES = [
   "bg-wine/10 text-wine",
@@ -36,14 +39,14 @@ function TypeToggle({
   onChange: (v: TicketType) => void;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-1 rounded-xs border border-line bg-ivory/60 p-1" role="group" aria-label="Pass type">
+    <div className="grid grid-cols-3 gap-1 rounded-xl bg-ivory p-1" role="group" aria-label="Pass type">
       {(Object.keys(TICKET_TYPES) as TicketType[]).map((t) => (
         <button
           key={t}
           type="button"
           onClick={() => onChange(t)}
           aria-pressed={value === t}
-          className={`btn min-h-14 flex-col gap-0.5 px-1 ${value === t ? "bg-leaf text-ivory" : "text-soft hover:text-ink"}`}
+          className={`btn min-h-14 flex-col gap-0.5 px-1 ${value === t ? "bg-leaf text-ivory shadow-sm" : "text-soft hover:bg-card hover:text-ink"}`}
         >
           <span className="text-xs sm:text-sm">{TICKET_TYPES[t].label}</span>
           <span className="text-xs opacity-80">{formatPrice(TICKET_TYPES[t].price)}</span>
@@ -93,6 +96,8 @@ export default function Dashboard() {
 
   const [reminding, setReminding] = useState(false);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const closeSelected = useCallback(() => setSelected(null), []);
+  const closeEditing = useCallback(() => setEditing(null), []);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function showToast(kind: "ok" | "err", text: string) {
@@ -266,26 +271,29 @@ export default function Dashboard() {
     : source;
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-28 sm:px-6 sm:pb-10">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-7 pb-28 sm:px-8 sm:pt-10 sm:pb-12">
       <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] tracking-[0.35em] text-brass">✦ GUEST LIST</p>
-          <h1 className="mt-0.5 truncate font-display text-3xl sm:text-4xl">{EVENT.name}</h1>
-          <p className="truncate font-display text-sm text-faint italic sm:text-base">
-            {EVENT.date} · {EVENT.arrival}
-          </p>
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <EventMark className="hidden sm:inline-flex" />
+          <div className="min-w-0">
+            <p className="eyebrow text-brass">Guest list & check-in</p>
+            <h1 className="mt-1 font-display text-[27px] leading-tight sm:text-4xl">{EVENT.name}</h1>
+            <p className="mt-1 text-xs leading-5 text-faint sm:text-sm">
+              {EVENT.date} · {EVENT.arrival}
+            </p>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Link href="/scan" className="btn-wine hidden px-4 py-2 sm:inline-flex">
-            Open scanner
+            <Icon name="scan" /> Open scanner
           </Link>
           <button onClick={signOut} className="btn-quiet">
-            Sign out
+            <Icon name="logout" className="hidden sm:block" /> Sign out
           </button>
         </div>
       </header>
 
-      <section className="brass-edge mt-5 grid grid-cols-3 divide-x divide-line border border-line bg-card">
+      <section className="mt-7 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4">
         {(
           [
             ["On the list", all.length],
@@ -293,30 +301,31 @@ export default function Dashboard() {
             ["Checked in", checkedIn.length],
           ] as const
         ).map(([label, n]) => (
-          <div key={label} className="px-3 py-3 text-center sm:px-4">
-            <p className="font-display text-2xl sm:text-3xl">{n}</p>
-            <p className="text-[11px] tracking-wide text-faint uppercase">{label}</p>
+          <div key={label} className="panel px-3 py-4 sm:px-5 sm:py-5">
+            <p className="font-display text-[26px] leading-tight sm:text-4xl">{n}</p>
+            <p className="mt-1 text-[10px] tracking-wide text-faint sm:text-[11px]">{label}</p>
           </div>
         ))}
       </section>
 
-      <section className="mt-4 border border-line bg-card p-4 sm:p-5">
-        <h2 className="font-display text-xl">Add a paid guest</h2>
+      <section className="panel mt-5 p-5 sm:mt-6 sm:p-7">
+        <h2 className="font-display text-2xl">Add a paid guest</h2>
         <p className="mt-0.5 text-sm text-faint">
           Once payment is confirmed, add them here, then send their ticket.
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-4">
           <div className="w-full sm:flex-1">
             <TypeToggle value={ticketType} onChange={setTicketType} />
           </div>
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-soft">Tickets</span>
-            <div className="flex items-center rounded-xs border border-line bg-ivory/60 p-1">
+            <div className="flex items-center rounded-lg border border-line bg-ivory/60 p-1">
               <button
                 type="button"
                 onClick={() => setQty((n) => Math.max(1, n - 1))}
                 className="btn min-h-10 w-10 text-lg"
                 aria-label="One ticket less"
+                disabled={qty <= 1}
               >
                 −
               </button>
@@ -326,13 +335,14 @@ export default function Dashboard() {
                 onClick={() => setQty((n) => Math.min(10, n + 1))}
                 className="btn min-h-10 w-10 text-lg"
                 aria-label="One ticket more"
+                disabled={qty >= 10}
               >
                 +
               </button>
             </div>
           </div>
         </div>
-        <form onSubmit={addGuest} className="mt-2 flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={addGuest} className="mt-4 flex flex-col gap-3 sm:flex-row">
           <input
             type="text"
             className="field min-h-11 sm:flex-1"
@@ -359,18 +369,18 @@ export default function Dashboard() {
         {addError && <p className="mt-2 text-sm text-ember">{addError}</p>}
       </section>
 
-      <section className="mt-5">
+      <section className="mt-7 sm:mt-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid grid-cols-2 gap-1 border border-line bg-card p-1 sm:inline-flex">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-line/60 p-1 sm:inline-flex">
             <button
               onClick={() => setTab("list")}
-              className={`btn min-h-10 ${tab === "list" ? "bg-ink text-ivory" : "text-soft hover:text-ink"}`}
+              className={`btn min-h-10 ${tab === "list" ? "bg-card text-ink shadow-sm" : "text-soft hover:text-ink"}`}
             >
               Everyone ({all.length})
             </button>
             <button
               onClick={() => setTab("in")}
-              className={`btn min-h-10 ${tab === "in" ? "bg-ink text-ivory" : "text-soft hover:text-ink"}`}
+              className={`btn min-h-10 ${tab === "in" ? "bg-card text-ink shadow-sm" : "text-soft hover:text-ink"}`}
             >
               Checked in ({checkedIn.length})
             </button>
@@ -380,6 +390,7 @@ export default function Dashboard() {
               type="text"
               className="field min-h-11 sm:max-w-56"
               placeholder="Search name or email"
+              aria-label="Search guests"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -389,12 +400,12 @@ export default function Dashboard() {
               className="btn-quiet min-h-11"
               title="Emails every buyer on the list a reminder with the event details and their ticket links"
             >
-              {reminding ? "Sending reminders…" : "✦ Remind everyone"}
+              <Icon name="mail" />{reminding ? "Sending reminders…" : "Remind everyone"}
             </button>
           </div>
         </div>
 
-        <div className="mt-3 overflow-hidden border border-line bg-card">
+        <div className="panel mt-4 overflow-hidden">
           {guests === null ? (
             <p className="p-6 text-sm text-faint">Loading the list…</p>
           ) : shown.length === 0 ? (
@@ -414,7 +425,7 @@ export default function Dashboard() {
             <ul className="divide-y divide-line/70">
               {shown.map((g) => (
                 <li key={g.id}>
-                  <div className="flex items-center gap-3 px-3 py-3 transition-colors active:bg-ivory/60 sm:px-4 hover:bg-ivory/40">
+                  <div className="flex items-center gap-3 px-4 py-4 transition-colors active:bg-ivory/60 sm:px-6 hover:bg-ivory/40">
                     <button
                       onClick={() => setSelected(g)}
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
@@ -477,20 +488,15 @@ export default function Dashboard() {
         className="fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-full bg-wine px-5 py-3.5 text-sm font-bold text-ivory shadow-lg shadow-night/25 active:scale-95 sm:hidden"
         style={{ marginBottom: "env(safe-area-inset-bottom)" }}
       >
-        <span aria-hidden>▣</span> Scan tickets
+        <Icon name="scan" /> Scan tickets
       </Link>
 
       {/* Guest action sheet */}
       {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-night/50 sm:items-center sm:p-4"
-          onClick={() => setSelected(null)}
-        >
+        <Dialog label={`Actions for ${selected.name}`} onClose={closeSelected}>
           <div
-            role="dialog"
-            aria-label={`Actions for ${selected.name}`}
             onClick={(e) => e.stopPropagation()}
-            className="sheet-in w-full max-w-md rounded-t-2xl border border-line bg-card pb-[max(env(safe-area-inset-bottom),12px)] sm:rounded-lg sm:pb-3"
+            className="sheet-in max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-card pb-[max(env(safe-area-inset-bottom),12px)] sm:rounded-2xl sm:pb-3"
           >
             <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line sm:hidden" />
             <div className="flex items-center gap-3 px-5 pt-4 pb-3">
@@ -543,7 +549,7 @@ export default function Dashboard() {
                   disabled={sendingId === selected.id}
                   className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60 disabled:opacity-50"
                 >
-                  <span className="w-6 text-center" aria-hidden>✉️</span>
+                  <Icon name="mail" className="mx-1" />
                   {sendingId === selected.id
                     ? "Sending…"
                     : (purchaseSize.get(selected.purchaseId) ?? 1) > 1
@@ -562,7 +568,7 @@ export default function Dashboard() {
                 }}
                 className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"
               >
-                <span className="w-6 text-center" aria-hidden>🔗</span>
+                <Icon name="link" className="mx-1" />
                 Copy ticket link
               </button>
               <a
@@ -570,21 +576,21 @@ export default function Dashboard() {
                 target="_blank"
                 className="flex min-h-12 w-full items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"
               >
-                <span className="w-6 text-center" aria-hidden>🎟️</span>
+                <Icon name="ticket" className="mx-1" />
                 View ticket
               </a>
               <button
                 onClick={() => openEdit(selected)}
                 className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium hover:bg-ivory/60"
               >
-                <span className="w-6 text-center" aria-hidden>✏️</span>
+                <Icon name="edit" className="mx-1" />
                 Edit guest or pass
               </button>
               <button
                 onClick={() => removeGuest(selected)}
                 className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xs px-3 text-left font-medium text-ember hover:bg-ember/5"
               >
-                <span className="w-6 text-center" aria-hidden>🗑️</span>
+                <Icon name="trash" className="mx-1" />
                 Remove from list
               </button>
             </div>
@@ -594,19 +600,16 @@ export default function Dashboard() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Edit dialog */}
       {editing && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-night/50 sm:items-center sm:p-4"
-          onClick={() => setEditing(null)}
-        >
+        <Dialog label="Edit guest" onClose={closeEditing}>
           <form
             onSubmit={saveEdit}
             onClick={(e) => e.stopPropagation()}
-            className="sheet-in w-full max-w-md rounded-t-2xl border border-line bg-card p-5 pb-[max(env(safe-area-inset-bottom),20px)] sm:rounded-lg sm:p-6"
+            className="sheet-in max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-card p-5 pb-[max(env(safe-area-inset-bottom),20px)] sm:rounded-2xl sm:p-6"
           >
             <h2 className="font-display text-2xl">Edit guest</h2>
             <div className="mt-4">
@@ -649,7 +652,7 @@ export default function Dashboard() {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
 
       {/* Toast */}

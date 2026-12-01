@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/app/components/ui-icon";
 import { EVENT } from "@/lib/event";
 
 export default function ShareButtons({ code }: { code: string }) {
@@ -39,22 +40,22 @@ export default function ShareButtons({ code }: { code: string }) {
   }
 
   return (
-    <div className="mt-5">
-      <div className="flex justify-center gap-2">
+    <div className="mt-6">
+      <div className="grid grid-cols-2 gap-3">
         <button
           onClick={copyLink}
-          className="btn bg-gold px-4 py-2 text-night hover:opacity-90"
+          className="btn min-h-12 bg-ivory px-3 text-wine-deep hover:bg-white"
         >
-          Copy ticket link
+          <Icon name="link" /> Copy link
         </button>
         <button
           onClick={shareImage}
-          className="btn border border-ivory/30 px-4 py-2 text-ivory hover:border-gold"
+          className="btn min-h-12 border border-ivory/25 px-3 text-ivory hover:border-gold"
         >
-          Save / share image
+          <Icon name="ticket" /> Save / share
         </button>
       </div>
-      {note && <p className="mt-3 text-sm break-all text-ivory/70">{note}</p>}
+      {note && <p role="status" className="mt-3 text-sm break-all text-ivory/70">{note}</p>}
     </div>
   );
 }

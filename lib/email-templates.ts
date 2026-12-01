@@ -1,6 +1,6 @@
 import type { Guest } from "./db";
 import { EVENT, formatPrice, TICKET_TYPES } from "./event";
-import { ticketUrl } from "./ticket";
+import { ticketUrl } from "./urls";
 
 function esc(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({

@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC = [/^\/login$/, /^\/api\/login$/, /^\/ticket\//, /^\/api\/ticket\//];
+const PUBLIC = [
+  /^\/login$/,
+  /^\/api\/login$/,
+  /^\/ticket\//,
+  /^\/api\/ticket\//,
+  /^\/(?:opengraph-image|twitter-image|icon|apple-icon)(?:\.(?:png|svg|ico))?$/,
+  /^\/robots\.txt$/,
+];
 
 async function expectedToken(): Promise<string> {
   const data = new TextEncoder().encode(
@@ -17,7 +24,9 @@ export default async function proxy(req: NextRequest) {
   if (PUBLIC.some((r) => r.test(pathname))) return NextResponse.next();
 
   const token = req.cookies.get("session")?.value;
-  if (token && token === (await expectedToken())) return NextResponse.next();
+  if (process.env.ADMIN_PASSWORD && token && token === (await expectedToken())) {
+    return NextResponse.next();
+  }
 
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sign in required" }, { status: 401 });

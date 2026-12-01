@@ -1,73 +1,59 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache } from "react";
 import { getGuestByCode } from "@/lib/db";
 import { EVENT, formatPrice, TICKET_TYPES } from "@/lib/event";
-import { appUrl } from "@/lib/ticket";
+import { eventOpenGraph, eventTwitter } from "@/lib/metadata";
+import { EventWordmark } from "@/app/components/brand";
 import ShareButtons from "./share-buttons";
 
 type Props = { params: Promise<{ code: string }> };
+const getTicket = cache(getGuestByCode);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const code = (await params).code.toUpperCase();
-  const guest = await getGuestByCode(code);
-  const event = EVENT.name;
-  if (!guest) return { title: `${event} ticket` };
+  const guest = await getTicket(code);
+  if (!guest) return { title: "Ticket unavailable" };
 
-  const title = `${event}: ticket for ${guest.name}`;
-  const description = `${TICKET_TYPES[guest.type].label}. Show this QR code at the entrance. It admits one person.`;
-  const image = `${appUrl()}/api/ticket/${code}/image`;
+  const pass = TICKET_TYPES[guest.type];
+  const title = `${pass.label} for ${guest.name}`;
+  const shareTitle = `${EVENT.name} · ${pass.label}`;
+  const description = `${pass.label} for ${EVENT.name}. ${EVENT.date}, ${EVENT.arrival}, ${EVENT.venue}, ${EVENT.address}. Each pass admits one person.`;
   return {
     title,
     description,
-    openGraph: {
-      title,
-      description,
-      images: [{ url: image, width: 720, height: 1040 }],
-    },
-    twitter: { card: "summary_large_image", title, description, images: [image] },
+    alternates: { canonical: `/ticket/${code}` },
+    robots: { index: false, follow: false },
+    openGraph: { ...eventOpenGraph, title: shareTitle, description, url: `/ticket/${code}` },
+    twitter: { ...eventTwitter, title: shareTitle, description },
   };
 }
 
 export default async function TicketPage({ params }: Props) {
   const code = (await params).code.toUpperCase();
-  const guest = await getGuestByCode(code);
+  const guest = await getTicket(code);
+  if (!guest) notFound();
+  const pass = TICKET_TYPES[guest.type];
 
   return (
-    <main className="starfield flex min-h-dvh flex-1 flex-col items-center justify-center px-4 py-10 text-ivory">
-      {!guest ? (
-        <div className="max-w-sm text-center">
-          <p className="text-xs tracking-[0.35em] text-gold">TICKET</p>
-          <h1 className="mt-2 font-display text-3xl">
-            This ticket could not be found
-          </h1>
-          <p className="mt-3 text-sm text-ivory/70">
-            The link may be incomplete, or the ticket may have been removed.
-            Please contact the organising team with your payment details.
-          </p>
-        </div>
-      ) : (
-        <div className="w-full max-w-sm text-center">
-          <p className="text-xs tracking-[0.35em] text-gold">✦ YOUR TICKET ✦</p>
-          <h1 className="mt-2 font-display text-3xl">{EVENT.name}</h1>
-          <p className="mt-1 font-display text-lg text-ivory/80 italic">{EVENT.theme}</p>
-          <p className="mt-1 text-xs tracking-[0.2em] text-gold uppercase">{EVENT.date}</p>
-          <p className="mt-2 text-sm text-ivory/80">{EVENT.venue} · {EVENT.arrival}</p>
-          <p className="mt-3 inline-flex rounded-full border border-ivory/40 bg-leaf px-4 py-1.5 text-sm font-medium">
-            {TICKET_TYPES[guest.type].label} · {formatPrice(TICKET_TYPES[guest.type].price)}
-          </p>
-          <p className="mt-2 text-sm text-ivory/70">
-            Show this at the entrance. It will be scanned once, and it admits one person.
-          </p>
+    <main className="event-backdrop flex min-h-dvh flex-1 flex-col items-center px-5 py-9 text-ivory sm:py-14">
+      <div className="w-full max-w-sm text-center">
+        <p className="eyebrow mb-5 text-gold">Your pass to a little Christmas joy</p>
+        <EventWordmark />
+        <p className="mt-5 text-sm leading-6 text-ivory/70">One guest. One scan. A whole evening of memories.</p>
+        <figure className="mt-7">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`/api/ticket/${guest.code}/image`}
-            alt={`${EVENT.name} ${TICKET_TYPES[guest.type].label} for ${guest.name}`}
-            className="mt-6 w-full border border-ivory/20"
-            width={720}
-            height={1040}
-          />
-          <ShareButtons code={guest.code} />
-        </div>
-      )}
+          <img src={`/api/ticket/${guest.code}/image`}
+            alt={`${EVENT.name} ${pass.label} for ${guest.name}. Show this QR code at the entrance.`}
+            className="w-full rounded-xl border border-ivory/15 shadow-xl shadow-night/20" width={720} height={1040} />
+          <figcaption className="mt-6">
+            <p className="text-sm font-medium">{pass.label} <span className="px-1 text-ivory/40">/</span> {formatPrice(pass.price)}</p>
+            <p className="mt-2 text-xs leading-6 text-ivory/65">{EVENT.date} · {EVENT.arrival}<br />{EVENT.church} · {EVENT.address}</p>
+          </figcaption>
+        </figure>
+        <ShareButtons code={guest.code} />
+        <p className="mt-6 text-xs leading-6 text-ivory/50">Keep your pass ready at the entrance. Each QR code admits one person and can be used once.</p>
+      </div>
     </main>
   );
 }

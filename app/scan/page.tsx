@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { EventMark } from "@/app/components/brand";
+import { Icon } from "@/app/components/ui-icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EVENT, TICKET_TYPES, type TicketType } from "@/lib/event";
 
@@ -16,6 +19,8 @@ type Result = {
 const RESULT_MS = 2400;
 
 export default function ScanPage() {
+  const router = useRouter();
+  const [scanError, setScanError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [cameraError, setCameraError] = useState("");
   const [manual, setManual] = useState("");
@@ -31,12 +36,19 @@ export default function ScanPage() {
     busyRef.current = true;
     lastRef.current = { code: raw, at: now };
 
+    setScanError("");
     try {
       const res = await fetch("/api/checkin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: raw }),
       });
+      if (res.status === 401) {
+        router.replace("/login");
+        busyRef.current = false;
+        return;
+      }
+      if (!res.ok) throw new Error("Could not check this pass. Please try again.");
       const data: Result = await res.json();
       setResult(data);
       if (data.status === "ok") setCount((c) => c + 1);
@@ -47,10 +59,12 @@ export default function ScanPage() {
         setResult(null);
         busyRef.current = false;
       }, RESULT_MS);
-    } catch {
+    } catch (error) {
+      setScanError(error instanceof Error ? error.message : "Check your connection and try again.");
       busyRef.current = false;
+      lastRef.current = { code: "", at: 0 };
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     let scanner: { stop: () => Promise<void>; clear: () => void } | null = null;
@@ -67,8 +81,14 @@ export default function ScanPage() {
           (text) => verify(text),
           () => {}
         );
+        if (cancelled) {
+          await s.stop();
+          s.clear();
+          return;
+        }
         scanner = s;
       } catch {
+        if (cancelled) return;
         setCameraError(
           "Could not open the camera. Allow camera access (the page must be on HTTPS or localhost), or type the ticket code below."
         );
@@ -105,39 +125,41 @@ export default function ScanPage() {
           });
 
   return (
-    <main className="starfield flex min-h-dvh flex-1 flex-col text-ivory">
-      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div>
-          <p className="text-[10px] tracking-[0.35em] text-gold">✦ DOOR CHECK-IN</p>
-          <h1 className="font-display text-xl">
-            {EVENT.name}
-          </h1>
+    <main className="event-backdrop flex min-h-dvh flex-1 flex-col text-ivory">
+      <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-8">
+        <div className="flex items-center gap-3">
+          <EventMark className="border border-ivory/15" />
+          <div>
+            <p className="eyebrow text-gold">Door check-in</p>
+            <h1 className="font-display text-xl">{EVENT.name}</h1>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <p className="text-sm text-ivory/70">
             In this session: <span className="font-bold text-ivory">{count}</span>
           </p>
           <Link href="/" className="btn border border-ivory/30 text-ivory hover:border-gold">
-            Guest list
+            <Icon name="arrow" className="rotate-180" /> Guest list
           </Link>
         </div>
       </header>
 
-      <div className="relative mx-auto w-full max-w-lg flex-1 px-4 pb-6">
+      <div className="relative mx-auto w-full max-w-lg flex-1 px-5 pt-4 pb-8">
         <div
           id="reader"
-          className="overflow-hidden rounded-md border border-ivory/20 [&_video]:!w-full"
+          className="min-h-64 overflow-hidden rounded-2xl border border-ivory/20 bg-night/20 [&_video]:!w-full"
         />
         {cameraError && (
           <p className="mt-4 text-sm text-ivory/80">{cameraError}</p>
         )}
-        <p className="mt-3 text-center text-sm text-ivory/60">
+        {scanError && <p role="alert" className="mt-4 rounded-lg border border-gold/30 bg-gold/10 p-3 text-sm text-gold">{scanError}</p>}
+        <p className="mt-4 text-center text-sm text-ivory/60">
           Point the camera at the guest’s QR code and it checks them in
           automatically.
         </p>
 
         <form
-          className="mt-5 flex gap-2"
+          className="mt-6 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (manual.trim()) {
@@ -150,11 +172,11 @@ export default function ScanPage() {
             type="text"
             value={manual}
             onChange={(e) => setManual(e.target.value)}
-            placeholder="Or type the ticket code (e.g. K7WQ2M9XAB)"
+            placeholder="Or enter the ticket code"
             aria-label="Ticket code"
-            className="w-full rounded-xs border border-ivory/30 bg-transparent px-3 py-2 text-sm tracking-widest text-ivory uppercase outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-ivory/40 focus:border-gold"
+            className="min-w-0 w-full rounded-lg border border-ivory/25 bg-ivory/5 px-3 py-3 text-sm tracking-widest text-ivory uppercase outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-ivory/40 focus:border-gold"
           />
-          <button className="btn bg-gold text-night hover:bg-gold/80">
+          <button className="btn min-h-12 bg-gold text-night hover:bg-gold/80">
             Check in
           </button>
         </form>
