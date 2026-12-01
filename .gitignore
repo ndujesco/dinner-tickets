@@ -43,3 +43,7 @@ next-env.d.ts
 
 # local database
 /data/
+
+# browser test artifacts
+/test-results/
+/playwright-report/

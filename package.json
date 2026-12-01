@@ -7,20 +7,24 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check:branding": "node scripts/check-branding.mjs"
+    "check:branding": "node scripts/check-branding.mjs",
+    "test": "node scripts/test-app.mjs",
+    "test:install-browsers": "playwright install chromium webkit",
+    "check:runtime": "node scripts/check-runtime-assets.mjs"
   },
   "dependencies": {
     "fontkit": "^2.0.4",
     "html5-qrcode": "^2.3.8",
     "mongodb": "^7.5.0",
-    "next": "16.2.10",
-    "nodemailer": "^9.0.3",
+    "next": "^16.4.6",
+    "nodemailer": "^10.6.2",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "sharp": "^0.35.3"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@types/fontkit": "^2.0.9",
     "@types/node": "^20",
@@ -29,7 +33,10 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "^16.4.6",
+    "jsqr": "^1.4.0",
+    "mailparser": "^3.15.1",
+    "smtp-server": "^3.21.8",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

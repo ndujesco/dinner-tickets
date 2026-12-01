@@ -1,3 +1,4 @@
+import { apiRoute, readJsonBody, RequestError } from "@/lib/api-server";
 import { NextRequest, NextResponse } from "next/server";
 import { after } from "next/server";
 import { checkIn } from "@/lib/db";
@@ -17,36 +18,40 @@ function extractCode(raw: string): string {
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({}));
-  const raw = String(body.code ?? "").trim();
-  if (!raw) {
-    return NextResponse.json({ error: "No code provided" }, { status: 400 });
-  }
-  const code = extractCode(raw).toUpperCase();
-  const result = await checkIn(code);
+  return apiRoute(async () => {
+    const body = await readJsonBody(req);
+    if (typeof body.code !== "string" || body.code.length > 2048)
+      throw new RequestError("Enter a valid ticket code.");
+    const raw = body.code.trim();
+    if (!raw) {
+      return NextResponse.json({ error: "No code provided" }, { status: 400 });
+    }
+    const code = extractCode(raw).toUpperCase();
+    const result = await checkIn(code);
 
-  // notify after responding, so the scan stays instant at the door
-  after(() => {
-    if (result.status === "ok") {
+    // notify after responding, so the scan stays instant at the door
+    after(() => {
+      if (result.status === "ok") {
+        return notifyActivity(
+          `Checked in: ${result.guest.name} (${TICKET_TYPES[result.guest.type].label})`,
+          "A guest was scanned in at the entrance",
+          describeGuest(result.guest),
+        );
+      }
+      if (result.status === "already") {
+        return notifyActivity(
+          `Duplicate scan blocked: ${result.guest.name}`,
+          "A ticket that was already used got scanned again and entry was refused",
+          describeGuest(result.guest),
+        );
+      }
       return notifyActivity(
-        `Checked in: ${result.guest.name} (${TICKET_TYPES[result.guest.type].label})`,
-        "A guest was scanned in at the entrance",
-        describeGuest(result.guest)
+        "Unknown ticket scanned",
+        "A code that is not on the list was scanned and entry was refused",
+        [["Scanned code", code]],
       );
-    }
-    if (result.status === "already") {
-      return notifyActivity(
-        `Duplicate scan blocked: ${result.guest.name}`,
-        "A ticket that was already used got scanned again and entry was refused",
-        describeGuest(result.guest)
-      );
-    }
-    return notifyActivity(
-      "Unknown ticket scanned",
-      "A code that is not on the list was scanned and entry was refused",
-      [["Scanned code", code]]
-    );
+    });
+
+    return NextResponse.json(result);
   });
-
-  return NextResponse.json(result);
 }

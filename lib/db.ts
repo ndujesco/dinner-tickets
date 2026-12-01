@@ -34,8 +34,13 @@ declare global {
 function clientPromise(): Promise<MongoClient> {
   if (!global.__dinnerMongo) {
     const uri = process.env.MONGODB_URI;
-    if (!uri) throw new Error("MONGODB_URI is not set in .env.local");
-    global.__dinnerMongo = new MongoClient(uri).connect().then(async (client) => {
+    if (!uri) throw new Error("MONGODB_URI is not set");
+    const client = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 8000,
+      maxPoolSize: 10,
+    });
+    const connection = client.connect().then(async () => {
       const col = client.db().collection(GUEST_COLLECTION);
       // emails are no longer unique: one buyer can purchase several
       // tickets and can come back later to buy more with the same email
@@ -45,7 +50,13 @@ function clientPromise(): Promise<MongoClient> {
         { key: { purchaseId: 1 } },
       ]);
       return client;
+    }).catch(async (error) => {
+      // A transient failure must not poison every later request in this process.
+      if (global.__dinnerMongo === connection) global.__dinnerMongo = undefined;
+      await client.close().catch(() => {});
+      throw error;
     });
+    global.__dinnerMongo = connection;
   }
   return global.__dinnerMongo;
 }

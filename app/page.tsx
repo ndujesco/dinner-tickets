@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_TICKET_TYPE, EVENT, formatPrice, TICKET_TYPES, type TicketType } from "@/lib/event";
 import type { Guest } from "@/lib/db";
+import { ApiError, requestJson } from "@/lib/api-client";
 import { EventMark } from "@/app/components/brand";
 import { Icon } from "@/app/components/ui-icon";
 import Dialog from "@/app/components/dialog";
@@ -74,6 +75,7 @@ async function copyText(text: string): Promise<boolean> {
 export default function Dashboard() {
   const router = useRouter();
   const [guests, setGuests] = useState<Guest[] | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [tab, setTab] = useState<"list" | "in">("list");
   const [query, setQuery] = useState("");
 
@@ -106,152 +108,110 @@ export default function Dashboard() {
     toastTimer.current = setTimeout(() => setToast(null), 3500);
   }
 
-  const refresh = useCallback(async () => {
-    const res = await fetch("/api/guests", { cache: "no-store" });
-    if (res.status === 401) {
-      router.replace("/login");
-      return;
-    }
-    if (res.ok) {
-      const fresh: Guest[] = (await res.json()).guests;
-      setGuests(fresh);
-      setSelected((cur) => (cur ? (fresh.find((g) => g.id === cur.id) ?? null) : cur));
-    }
+  const failureMessage = useCallback((error: unknown, fallback: string) => {
+    if (error instanceof ApiError && error.status === 401) router.replace("/login");
+    return error instanceof Error ? error.message : fallback;
   }, [router]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await requestJson<{ guests: Guest[] }>("/api/guests", { cache: "no-store" });
+      if (!Array.isArray(data.guests)) throw new Error("The guest list returned an unexpected response. Please retry.");
+      setGuests(data.guests);
+      setLoadError("");
+      setSelected((current) => current ? (data.guests.find((guest) => guest.id === current.id) ?? null) : current);
+    } catch (error) {
+      setLoadError(failureMessage(error, "Could not load the guest list. Please retry."));
+    }
+  }, [failureMessage]);
 
   useEffect(() => {
     const initial = setTimeout(refresh, 0);
-    const t = setInterval(refresh, 5000);
-    return () => {
-      clearTimeout(initial);
-      clearInterval(t);
-    };
+    const interval = setInterval(refresh, 5000);
+    return () => { clearTimeout(initial); clearInterval(interval); };
   }, [refresh]);
 
-  async function addGuest(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  async function addGuest(event: React.FormEvent) {
+    event.preventDefault();
     setAdding(true);
     setAddError("");
-    const res = await fetch("/api/guests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, type: ticketType, qty }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      setName("");
-      setEmail("");
-      setTicketType(DEFAULT_TICKET_TYPE);
-      setQty(1);
-      const created: Guest[] = data.guests ?? [];
-      showToast(
-        "ok",
-        created.length > 1
-          ? `${created.length} tickets added for ${created[0]?.name}. Now send them.`
-          : `${created[0]?.name} added. Now send their ticket.`
-      );
+    try {
+      const data = await requestJson<{ guests: Guest[] }>("/api/guests", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, type: ticketType, qty }),
+      });
+      const created = data.guests;
+      if (!Array.isArray(created) || !created.length) throw new Error("The app could not confirm this addition. Refresh the list before trying again.");
+      setName(""); setEmail(""); setTicketType(DEFAULT_TICKET_TYPE); setQty(1);
+      showToast("ok", created.length > 1
+        ? `${created.length} tickets added for ${created[0].name}. Now send them.`
+        : `${created[0].name} added. Now send their ticket.`);
       await refresh();
-    } else {
-      setAddError(data.error ?? "Could not add this person");
-    }
-    setAdding(false);
+    } catch (error) {
+      setAddError(failureMessage(error, "Could not add this person. Please retry."));
+    } finally { setAdding(false); }
   }
 
   async function sendEmail(guest: Guest) {
     if (!guest.email) {
       showToast("err", `${guest.name} has no email address yet. Add one to send the ticket.`);
-      openEdit(guest);
-      return;
+      openEdit(guest); return;
     }
     setSendingId(guest.id);
-    const res = await fetch(`/api/guests/${guest.id}/send-email`, { method: "POST" });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      const n = (guests ?? []).filter((x) => x.purchaseId === guest.purchaseId).length;
-      showToast(
-        "ok",
-        n > 1
-          ? `One email with all ${n} tickets sent to ${guest.email}`
-          : `Ticket emailed to ${guest.email}`
-      );
-    } else {
-      showToast("err", data.error ?? "Could not send the email");
-    }
-    setSendingId(null);
-    refresh();
+    try {
+      await requestJson(`/api/guests/${guest.id}/send-email`, { method: "POST" });
+      const count = (guests ?? []).filter((item) => item.purchaseId === guest.purchaseId).length;
+      showToast("ok", count > 1 ? `One email with all ${count} tickets sent to ${guest.email}` : `Ticket emailed to ${guest.email}`);
+    } catch (error) { showToast("err", failureMessage(error, "Could not send the email.")); }
+    finally { setSendingId(null); await refresh(); }
   }
 
   function openEdit(guest: Guest) {
-    setSelected(null);
-    setEditing(guest);
-    setEditName(guest.name);
-    setEditEmail(guest.email);
-    setEditType(guest.type);
-    setEditError("");
+    setSelected(null); setEditing(guest); setEditName(guest.name);
+    setEditEmail(guest.email); setEditType(guest.type); setEditError("");
   }
 
-  async function saveEdit(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveEdit(event: React.FormEvent) {
+    event.preventDefault();
     if (!editing) return;
-    setSavingEdit(true);
-    setEditError("");
-    const res = await fetch(`/api/guests/${editing.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: editName, email: editEmail, type: editType }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      setEditing(null);
-      showToast("ok", "Guest details updated");
-      refresh();
-    } else {
-      setEditError(data.error ?? "Could not save changes");
-    }
-    setSavingEdit(false);
+    setSavingEdit(true); setEditError("");
+    try {
+      await requestJson(`/api/guests/${editing.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: editName, email: editEmail, type: editType }),
+      });
+      setEditing(null); showToast("ok", "Guest details updated"); await refresh();
+    } catch (error) { setEditError(failureMessage(error, "Could not save changes.")); }
+    finally { setSavingEdit(false); }
   }
 
   async function removeGuest(guest: Guest) {
     if (!confirm(`Remove ${guest.name} from the list? Their ticket will stop working.`)) return;
-    setSelected(null);
-    await fetch(`/api/guests/${guest.id}`, { method: "DELETE" });
-    showToast("ok", `${guest.name} removed from the list`);
-    refresh();
+    try {
+      await requestJson(`/api/guests/${guest.id}`, { method: "DELETE" });
+      setSelected(null); showToast("ok", `${guest.name} removed from the list`); await refresh();
+    } catch (error) { showToast("err", failureMessage(error, "Could not remove this guest.")); }
   }
 
   async function sendReminders() {
-    const emails = new Set((guests ?? []).filter((g) => g.email).map((g) => g.email));
-    if (emails.size === 0) {
-      showToast("err", "No guest on the list has an email address yet");
-      return;
-    }
-    if (
-      !confirm(
-        `Send a reminder email to all ${emails.size} ${emails.size === 1 ? "buyer" : "buyers"} on the list?`
-      )
-    )
-      return;
+    const emails = new Set((guests ?? []).filter((guest) => guest.email).map((guest) => guest.email));
+    if (!emails.size) { showToast("err", "No guest on the list has an email address yet"); return; }
+    if (!confirm(`Send a reminder email to all ${emails.size} ${emails.size === 1 ? "buyer" : "buyers"} on the list?`)) return;
     setReminding(true);
-    const res = await fetch("/api/remind", { method: "POST" });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      showToast(
-        data.failed?.length
-          ? "err"
-          : "ok",
-        data.failed?.length
-          ? `Reminder sent to ${data.sent}; failed for ${data.failed.join(", ")}`
-          : `Reminder sent to ${data.sent} ${data.sent === 1 ? "buyer" : "buyers"}`
-      );
-    } else {
-      showToast("err", data.error ?? "Could not send the reminders");
-    }
-    setReminding(false);
+    try {
+      const data = await requestJson<{ sent: number; failed: string[] }>("/api/remind", { method: "POST" });
+      showToast(data.failed.length ? "err" : "ok", data.failed.length
+        ? `Reminder sent to ${data.sent}; failed for ${data.failed.join(", ")}`
+        : `Reminder sent to ${data.sent} ${data.sent === 1 ? "buyer" : "buyers"}`);
+    } catch (error) { showToast("err", failureMessage(error, "Could not send the reminders.")); }
+    finally { setReminding(false); }
   }
 
   async function signOut() {
-    await fetch("/api/logout", { method: "POST" });
-    router.replace("/login");
+    try { await requestJson("/api/logout", { method: "POST" }); router.replace("/login"); }
+    catch (error) { showToast("err", failureMessage(error, "Could not sign out. Please retry.")); }
   }
 
   const all = guests ?? [];
@@ -293,6 +253,13 @@ export default function Dashboard() {
         </div>
       </header>
 
+      {loadError && (
+        <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ember/25 bg-ember/5 p-4 text-sm text-ember">
+          <p className="min-w-0 flex-1">{loadError}</p>
+          <button type="button" className="btn-quiet" onClick={() => void refresh()}>Retry loading</button>
+        </div>
+      )}
+
       <section className="mt-7 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4">
         {(
           [
@@ -302,7 +269,7 @@ export default function Dashboard() {
           ] as const
         ).map(([label, n]) => (
           <div key={label} className="panel px-3 py-4 sm:px-5 sm:py-5">
-            <p className="font-display text-[26px] leading-tight sm:text-4xl">{n}</p>
+            <p className="font-display text-[26px] leading-tight sm:text-4xl">{guests === null ? "…" : n}</p>
             <p className="mt-1 text-[10px] tracking-wide text-faint sm:text-[11px]">{label}</p>
           </div>
         ))}
@@ -366,7 +333,7 @@ export default function Dashboard() {
             {adding ? "Adding…" : "Add to list"}
           </button>
         </form>
-        {addError && <p className="mt-2 text-sm text-ember">{addError}</p>}
+        {addError && <p role="alert" className="mt-2 text-sm text-ember">{addError}</p>}
       </section>
 
       <section className="mt-7 sm:mt-8">
@@ -376,13 +343,13 @@ export default function Dashboard() {
               onClick={() => setTab("list")}
               className={`btn min-h-10 ${tab === "list" ? "bg-card text-ink shadow-sm" : "text-soft hover:text-ink"}`}
             >
-              Everyone ({all.length})
+              Everyone ({guests === null ? "…" : all.length})
             </button>
             <button
               onClick={() => setTab("in")}
               className={`btn min-h-10 ${tab === "in" ? "bg-card text-ink shadow-sm" : "text-soft hover:text-ink"}`}
             >
-              Checked in ({checkedIn.length})
+              Checked in ({guests === null ? "…" : checkedIn.length})
             </button>
           </div>
           <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:justify-end">
@@ -396,7 +363,7 @@ export default function Dashboard() {
             />
             <button
               onClick={sendReminders}
-              disabled={reminding}
+              disabled={reminding || guests === null || Boolean(loadError)}
               className="btn-quiet min-h-11"
               title="Emails every buyer on the list a reminder with the event details and their ticket links"
             >
@@ -407,7 +374,7 @@ export default function Dashboard() {
 
         <div className="panel mt-4 overflow-hidden">
           {guests === null ? (
-            <p className="p-6 text-sm text-faint">Loading the list…</p>
+            <p className="p-6 text-sm text-faint">{loadError ? "The guest list could not be loaded. Retry using the button above." : "Loading the list…"}</p>
           ) : shown.length === 0 ? (
             <div className="p-8 text-center">
               <p className="font-display text-xl">
@@ -638,7 +605,7 @@ export default function Dashboard() {
               Changing the email or pass resets its status to “not sent”, so you can
               send the updated ticket.
             </p>
-            {editError && <p className="mt-2 text-sm text-ember">{editError}</p>}
+            {editError && <p role="alert" className="mt-2 text-sm text-ember">{editError}</p>}
             <div className="mt-5 flex gap-2">
               <button
                 type="button"

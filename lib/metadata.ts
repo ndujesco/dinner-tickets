@@ -5,6 +5,7 @@ export const eventDescription = `${EVENT.name} at ${EVENT.church}, ${EVENT.addre
 
 export const eventOpenGraph = {
   type: "website",
+  url: "/",
   locale: "en_NG",
   siteName: EVENT.name,
   title: EVENT.name,
@@ -13,7 +14,7 @@ export const eventOpenGraph = {
     url: "/opengraph-image",
     width: 1200,
     height: 630,
-    alt: `${EVENT.name} — ${EVENT.date}, ${EVENT.church}, ${EVENT.address}`,
+    alt: `${EVENT.name}: ${EVENT.date}, ${EVENT.church}, ${EVENT.address}`,
   }],
 } satisfies Metadata["openGraph"];
 

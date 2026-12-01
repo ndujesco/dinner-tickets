@@ -2,7 +2,6 @@ import { promises as dns } from "dns";
 import nodemailer from "nodemailer";
 import type { Guest } from "./db";
 import { EVENT } from "./event";
-import { ticketImage } from "./ticket";
 import { emailHtml } from "./email-templates";
 
 export { emailHtml, reminderHtml } from "./email-templates";
@@ -41,6 +40,8 @@ export async function sendTicketEmail(tickets: Guest[]): Promise<void> {
   if (!EMAIL_RE.test(buyer.email)) {
     throw new Error(`"${buyer.email}" doesn't look like a valid email address`);
   }
+  // Guest CRUD and activity mail must not load the native image renderer.
+  const { ticketImage } = await import("./ticket");
   const images = await Promise.all(tickets.map((t) => ticketImage(t)));
   const transport = await mailTransporter();
   await transport.sendMail({

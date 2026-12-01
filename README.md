@@ -92,3 +92,21 @@ npm run check:branding
 Deploy on the existing host, or import the repository into Vercel and set
 the environment variables in its project settings. Ensure the database’s
 network rules allow the chosen host to connect.
+
+## Regression tests
+
+Install a local MongoDB server (`mongod` on PATH), then run:
+
+```bash
+npm run test:install-browsers
+npm test
+npm run lint
+npm audit
+```
+
+The 49-test suite builds the production app and starts its own authenticated
+MongoDB plus SMTP capture on loopback. It covers API operations and browser
+flows in desktop Chromium and mobile WebKit without using live guests or
+sending bulk test messages. `npm run check:runtime` verifies that the built
+image/mail routes include native Sharp and libvips files. See
+[docs/TEST_REPORT.md](docs/TEST_REPORT.md) for coverage and deployment evidence.

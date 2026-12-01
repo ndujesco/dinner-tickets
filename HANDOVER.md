@@ -1,4 +1,4 @@
-# December Unscripted — technical and operations handover
+# December Unscripted: technical and operations handover
 
 Updated: 1 December 2026. This document describes the source in this repository.
 It does not certify the current Vercel deployment, domain, database contents or
@@ -53,12 +53,12 @@ control the sending account, independently of these recipients.
 
 | Component | Implementation |
 | --- | --- |
-| Web framework | Next.js 16.2.10, App Router, React 19.2.4, TypeScript |
+| Web framework | Next.js 16.4.6, App Router, React 19.2.4, TypeScript |
 | Styling | Tailwind CSS 4; Cormorant Garamond display face and Karla body face |
 | Persistence | MongoDB driver 7.5; database selected by `MONGODB_URI` |
-| Mail | Nodemailer 9 over configured SMTP; Gmail app passwords supported |
+| Mail | Nodemailer 10.6 over configured SMTP; Gmail app passwords supported |
 | QR codes | `qrcode`; codes encode the full personal ticket URL |
-| PNG generation | Sharp plus fontkit paths from bundled TTF fonts |
+| PNG generation | Sharp 0.35.6 plus fontkit paths from bundled TTF fonts |
 | Camera scanner | `html5-qrcode`, loaded only on the scanner page |
 | Intended hosting | Vercel; Node runtime required for database, mail and images |
 
@@ -118,7 +118,11 @@ an identity or role-management system.
 | `lib/mail.ts` | SMTP transport and grouped ticket delivery |
 | `lib/email-templates.ts` | Escaped, branded confirmation/reminder HTML, including mixed pass types |
 | `lib/notify.ts` | Activity report HTML, running totals and delivery to both organisers |
-| `next.config.ts` | External Mongo package and serverless tracing of bundled ticket fonts |
+| `next.config.ts`, `vercel.json` | External Mongo/Sharp packages, explicit native library and font tracing, optional dependencies at install |
+| `lib/api-server.ts`, `lib/validation.ts` | JSON error boundary, safe database errors and request validation |
+| `lib/api-client.ts` | Dashboard handling of JSON, HTML, network and session failures |
+| `scripts/test-app.mjs`, `tests/`, `playwright.config.mjs` | Isolated production build, authenticated Mongo, SMTP capture, API and browser tests |
+| `scripts/check-runtime-assets.mjs` | Checks native Sharp/libvips files are included in serverless traces |
 | `scripts/check-branding.mjs` | Read-only HTTP smoke checks for metadata and public artwork |
 | `.env.example` | Placeholder-only configuration template; safe to track |
 
@@ -145,8 +149,11 @@ All administrative routes below depend on the proxy’s session guard.
 | `POST /api/remind` | No body | One reminder per distinct nonempty buyer email; `{ sent, failed, skipped }` |
 | `GET /api/ticket/[code]/image` | Public code in path | Personal PNG; 404 for missing code |
 
-The create endpoint defaults/clamps quantity to 1–10 per request; this is not a
-lifetime purchase limit. Ticket codes are normalised to uppercase on ticket and
+The create endpoint defaults to one ticket and accepts only integer quantities
+from 1 to 10 per request. Invalid quantities return 400; this is not a lifetime
+purchase limit. Names are limited to 150 characters and email to 254. Malformed
+JSON and non-object request bodies return 400. Database failures return safe JSON
+with an actionable message and 503 (or 409 for a duplicate code). Ticket codes are normalised to uppercase on ticket and
 check-in routes. A check-in HTTP 200 can represent a duplicate or unknown code;
 clients must inspect `status`. Only `ok` increases the scanner’s session count.
 
@@ -169,7 +176,9 @@ Do not change `EVENT.id` during this event: that switches to another collection.
 | `createdAt` | Lagos local creation timestamp |
 
 Indexes: unique `code`; nonunique `email`; nonunique `purchaseId`. Connection
-and index setup are cached per Node process. Missing optional type/purchase
+and index setup are cached per Node process. Failed initial connections clear
+the cached promise so later requests can retry. Connection and server-selection
+timeouts are eight seconds. Missing optional type/purchase
 fields fall back to the standard pass and the record’s own ID. Timestamps use
 `Africa/Lagos` and sortable `YYYY-MM-DD HH:MM:SS` strings.
 
@@ -236,8 +245,9 @@ npm run dev
 Node must meet the installed Next version’s requirements. Next/font downloads
 the web fonts during a build; the PNG generators use bundled TTF files and do
 not need installed system fonts. The deployment is a Node Next app, not a static
-export. Camera access requires HTTPS or localhost. Do not use live production
-Mongo/SMTP credentials for automated mutations or mail tests.
+export. Camera access requires HTTPS or localhost. `npm test` supplies its own
+authenticated local MongoDB and SMTP capture, overriding local secrets. It never
+sends those bulk/failure tests to real inboxes or mutates the production database.
 
 ## Vercel URL change and deployment
 
@@ -269,7 +279,9 @@ Do not infer a successful deployment from a successful local build.
 ## Titles, sharing images and design
 
 `APP_URL` is the metadata base. All titles/descriptions, Open Graph/Twitter cards,
-DU icons and the theme colour use December Unscripted branding. The public
+DU icons and the theme colour use December Unscripted branding. Open Graph
+includes `og:url`; the sign-in page uses `/login`, matching its canonical, and
+personal tickets use their own URL. The public
 1200×630 artwork contains event details and pass prices, with no attendee data
 or usable QR code. Personal ticket metadata uses that general artwork; the
 actual PNG remains on the personal ticket page and in its confirmation email.
@@ -304,11 +316,16 @@ npm run check:branding
 CHECK_URL=https://your-confirmed-domain.example npm run check:branding
 ```
 
-`check:branding` only reads public pages/images. It checks event titles and
-copy, OG/Twitter tags, canonical presence, noindex, image dimensions, icons and
+`check:branding` only reads public pages/images. It requests HTML with a WhatsApp user agent and checks event titles and
+copy, all four required Open Graph fields in the initial head, Twitter tags,
+canonical presence, noindex, image dimensions, icons and
 unauthenticated media access. To also assert the canonical origin, pass the
 same `APP_URL` used for the build. These checks do not send mail or query guests.
-There is no committed full automated database/camera/mail test suite.
+The committed suite has 25 API tests plus 12 browser scenarios each in desktop
+Chromium and mobile WebKit, for 49 tests. It uses real MongoDB and SMTP protocol
+capture, production Next builds and decoded PNG QRs. See `docs/TEST_REPORT.md`.
+Camera input is tested through manual codes; physical camera permission and
+optics still require the actual door phone.
 
 Before the event, use a nonproduction database and a controlled email recipient:
 
@@ -324,18 +341,27 @@ Before the event, use a nonproduction database and a controlled email recipient:
    Check that the deployed build contains the intended commit and that new-event
    totals exclude Starlight records.
 
-The current change was checked locally with lint/build, public metadata/image
-HTTP checks, isolated guest/check-in tests, generated-QR decoding, and browser
-checks with controlled data. Real production SMTP delivery, real camera hardware
-and the final Vercel domain remain separate deployment acceptance checks.
+Run the full suite with a local `mongod` on PATH (MongoDB 8.2 was used):
+
+```bash
+npm run test:install-browsers
+npm test
+npm run check:runtime  # after a build; also runs inside npm test
+npm audit
+```
+
+The suite creates and stops its own loopback-only MongoDB, SMTP capture and
+production web server. Temporary database names start with `december_test_`.
+Results are written to ignored `test-results/`; service logs remain in the
+printed temporary artifact directory. Installation of browser binaries is a
+one-time setup. An existing WebKit binary can be selected with
+`PLAYWRIGHT_WEBKIT_EXECUTABLE`. Test evidence and deployment checks are recorded
+in `docs/TEST_REPORT.md`.
 
 ## Known limitations and next maintenance work
 
 - Authentication has no per-user roles, rate limiting, individual revocation or
   persisted login audit. It is appropriate only for the intended small team.
-- Mongo/API errors are not uniformly mapped to JSON. Some dashboard mutations
-  still lack complete network-error recovery, and deletion currently announces
-  success without inspecting the response. Improve these before expanding use.
 - Creating purchases performs a read/update/insert sequence without a transaction
   or idempotency key. Concurrent purchases for the same new email may split into
   separate groups. Atomic admission is independent and already uses one update.
@@ -346,14 +372,35 @@ and the final Vercel domain remain separate deployment acceptance checks.
   add persistent events and a mail delivery queue with retries.
 - Prices are read from configuration, not stored as purchase-time amounts.
   Changing a price updates displayed values on existing tickets and totals.
-- The cached Mongo connection retains a rejected promise until process restart.
-  Index initialisation is tied to first connection; restart after changing event
-  collection configuration during development.
-- API body/length validation is basic. If opening this beyond trusted staff,
-  harden request schemas, pagination, abuse controls and error handling first.
+- Index initialisation is tied to first connection; restart after changing the
+  event collection configuration during development.
+- There is no pagination or request idempotency. If opening this beyond trusted
+  staff, add pagination, abuse controls and a durable job system first.
 
 Do not replace the old collection, delete live attendees to reset counters, or
 change admission state just to retest production. Keep backups under the database
 owner’s process. Future maintainers should start with `lib/event.ts`, `lib/db.ts`,
 `proxy.ts` and this document, then inspect `git status` and the latest deployment
 before deciding which changes still need releasing.
+
+## Add-guest production incident, 1 December 2026
+
+Vercel runtime logs identified the failure before MongoDB was reached:
+`sharp` could not load `libvips-cpp.so.8.18.3` on Linux x64. Guest routes imported
+activity notifications, which imported mail, which eagerly imported the ticket
+renderer. This made an image packaging failure break even guest list/add calls.
+
+`lib/mail.ts` now loads the renderer only when sending ticket images.
+`next.config.ts` explicitly traces Sharp, its `@img` native binding/libvips files
+and the bundled fonts. `vercel.json` installs optional dependencies with
+`npm ci --include=optional`. The lockfile was rebuilt from a clean dependency
+tree so the Linux install includes the required optional dependency graph.
+`check:runtime` guards the two image/mail route traces against missing native
+files. A local Mac build alone cannot verify Linux deployment packaging; always
+run a Vercel smoke check after changing these dependencies or tracing settings.
+
+The dashboard now preserves form details after failed additions, releases busy
+controls on network failures, offers a retry for list loading, and checks a
+successful deletion response before removing the guest. Unknown totals use an
+ellipsis until the list loads. Database errors are JSON responses with safe
+messages; missing database access is not presented as an empty guest list.
